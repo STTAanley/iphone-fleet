@@ -1,0 +1,220 @@
+"""The agent loop against a phone and a model that are both scripted here: no network, no hardware."""
+
+import asyncio
+import io
+import json
+import threading
+
+import pytest
+from PIL import Image
+
+from iphone_fleet import agent, llm
+
+PROVIDER = {"id": "fake", "name": "Fake", "type": "fake", "coords": "norm1000", "max_parallel": 1}
+
+
+class Phone:
+    """Its screen is one shade of grey, and every action in `works` makes it a new one."""
+
+    def __init__(self, works=("tap", "type", "key")):
+        self.works, self.shade, self.acted = works, 0, []
+
+    async def screen(self):
+        out = io.BytesIO()
+        Image.new("L", (64, 128), self.shade % 256).save(out, "JPEG")
+        return out.getvalue(), (64, 128)
+
+    async def act(self, action):
+        self.acted.append(action["action"])
+        if action["action"] in self.works:
+            self.shade += 40
+
+    async def apps(self):
+        return {}
+
+
+def go(monkeypatch, phone, replies, approval="never", answers=(), max_steps=20, logins=()):
+    """Run one task. Returns the run and how many times the model was asked."""
+    replies, answers, asked = iter(replies), iter(answers), []
+
+    async def ask(provider, system, text, jpeg):
+        asked.append(text)
+        return json.dumps(next(replies)), 10, 2
+
+    async def owner(run):
+        while run.status != "done":
+            if run.answer and not run.answer.done():
+                run.answer.set_result(next(answers))
+            await asyncio.sleep(0.01)
+
+    async def main():
+        run = agent.Run("udid", "phone", "task", PROVIDER, max_steps, approval)
+        run.logins, run.rules = list(logins), "Be brief"
+        answering = asyncio.create_task(owner(run))
+        ok = await agent.execute(run, phone, asyncio.Semaphore(1))
+        run.status = "done"
+        await answering
+        return run, ok
+
+    monkeypatch.setattr(llm, "ask", ask)
+    run, ok = asyncio.run(main())
+    return run, ok, len(asked)
+
+
+TAP = {"action": "tap", "x": 500, "y": 500}
+DONE = {"action": {"action": "done", "result": "r"}}
+
+
+def test_parse_steps():
+    reply = {
+        "thought": "t",
+        "risky": False,
+        "actions": [TAP, {"action": "type", "text": "a", "risky": True}, {"action": "key", "key": "enter"}],
+    }
+    thought, steps = agent.parse_steps(json.dumps(reply), "norm1000", (64, 128))
+    assert thought == "t" and [(a["action"], risky) for a, risky in steps] == [
+        ("tap", False), ("type", True), ("key", False)]  # fmt: skip
+    assert steps[0][0] == {"action": "tap", "x": 0.5, "y": 0.5}
+    # What was chosen on a screen that will be gone by then is left for the next look
+    for later in (TAP, {"action": "done"}, {"action": "ask_user"}, {"action": "wait"}):
+        reply = {"actions": [TAP, {"action": "type", "text": "a"}, later, {"action": "key", "key": "enter"}]}
+        assert len(agent.parse_steps(json.dumps(reply), "norm1000", (64, 128))[1]) == 2
+    for bad in ('{"actions": []}', '{"actions": ["tap"]}', '{"actions": [{"action": "tap", "x": 2000, "y": 1}]}'):
+        with pytest.raises(ValueError):
+            agent.parse_steps(bad, "norm1000", (64, 128))
+
+
+def test_a_list_is_one_question_to_the_model_and_one_step_per_action(monkeypatch):
+    phone = Phone()
+    todo = {"thought": "fill it in", "actions": [TAP, {"action": "type", "text": "a"}, {"action": "key", "key": "x"}]}
+    run, ok, asked = go(monkeypatch, phone, [todo, DONE])
+    assert ok and asked == 2 and phone.acted == ["tap", "type", "key"]
+    assert [s["n"] for s in run.steps] == [1, 2, 3, 4]
+    assert [s["outcome"] for s in run.steps] == ["ok", "ok", "ok", "finished"]
+    assert all({"n", "time", "thought", "action", "outcome", "risky"} <= s.keys() for s in run.steps)
+
+
+def test_a_list_stops_at_the_action_that_changes_nothing(monkeypatch):
+    phone = Phone(works=("tap", "key"))
+    todo = {"actions": [TAP, {"action": "type", "text": "a"}, {"action": "key", "key": "x"}]}
+    run, _, _ = go(monkeypatch, phone, [todo, DONE])
+    assert phone.acted == ["tap", "type"]
+    assert [s["outcome"] for s in run.steps] == ["ok", "ok, but the screen did not change", "finished"]
+
+
+def test_a_list_never_runs_past_the_step_limit(monkeypatch):
+    phone = Phone()
+    todo = {"actions": [TAP, {"action": "type", "text": "a"}, {"action": "key", "key": "x"}]}
+    run, ok, _ = go(monkeypatch, phone, [todo], max_steps=2)
+    assert not ok and phone.acted == ["tap", "type"] and len(run.steps) == 2
+
+
+def test_every_action_of_a_list_is_approved_by_itself(monkeypatch):
+    phone = Phone()
+    todo = {"actions": [TAP, {"action": "type", "text": "a"}, {"action": "key", "key": "x"}]}
+    run, _, _ = go(monkeypatch, phone, [todo, DONE], approval="every", answers=[True, False])
+    assert phone.acted == ["tap"]  # the second was refused, which also ends the list
+    assert [s["outcome"] for s in run.steps] == ["ok", "the owner refused this step", "finished"]
+
+    phone = Phone()
+    todo = {"actions": [TAP, {"action": "type", "text": "a", "risky": True}]}
+    run, _, _ = go(monkeypatch, phone, [todo, DONE], approval="risky", answers=[True])
+    assert phone.acted == ["tap", "type"] and [s["risky"] for s in run.steps] == [False, True, False]
+
+
+def test_an_approval_is_void_once_the_screen_has_moved(monkeypatch):
+    phone = Phone()
+
+    def answers():
+        yield True
+        phone.shade += 40  # something happens on the phone while the owner decides about the second action
+        yield True
+
+    todo = {"actions": [TAP, {"action": "type", "text": "a"}]}
+    run, _, _ = go(monkeypatch, phone, [todo, DONE], approval="every", answers=answers())
+    assert phone.acted == ["tap"] and run.steps[1]["outcome"].startswith("not done: the screen changed")
+
+
+def test_an_action_that_keeps_changing_nothing_is_not_sent_a_third_time(monkeypatch):
+    phone = Phone(works=())
+    run, _, _ = go(monkeypatch, phone, [{"action": TAP}] * 3 + [DONE])
+    assert phone.acted == ["tap", "tap"]
+    assert run.steps[2]["outcome"].startswith("not done")
+    with pytest.raises(RuntimeError, match="gave up"):  # a model that will not try anything else
+        go(monkeypatch, Phone(works=()), [{"action": TAP}] * 9)
+
+
+def test_a_phone_that_drops_out_for_a_moment(monkeypatch):
+    slept = []
+
+    async def sleep(seconds):
+        slept.append(seconds)
+
+    monkeypatch.setattr(asyncio, "sleep", sleep)
+    phone, real, failures = Phone(), Phone.screen, [ConnectionError(), ConnectionError()]
+
+    async def screen(self):
+        if failures:
+            raise failures.pop()
+        return await real(self)
+
+    async def act(self, action):
+        self.acted.append(action["action"])
+        raise ConnectionError
+
+    monkeypatch.setattr(Phone, "screen", screen)
+    monkeypatch.setattr(Phone, "act", act)
+    shot = asyncio.run(agent.look(phone))
+    assert slept == [1, 2]
+    outcome, _ = asyncio.run(agent.perform(phone, {"action": "tap"}, shot))
+    assert phone.acted == ["tap"] and outcome.startswith("unknown")  # a tap may have landed, so no second one
+
+
+def test_claude_code_output_is_read_up_to_the_answer():
+    def lines(*events):
+        return [json.dumps(e).encode() for e in events]
+
+    said = {"type": "assistant", "message": {"model": "sonnet", "content": [{"type": "text", "text": "hi"}]}}
+    usage = {"input_tokens": 2, "cache_read_input_tokens": 3, "cache_creation_input_tokens": 5, "output_tokens": 7}
+    end = {"type": "stream_event", "event": {"type": "message_delta", "usage": usage}}
+    after = {"type": "result", "result": "not reached"}
+    assert llm._claude_answer([b"a warning, not JSON", *lines(said, end, after)]) == ("hi", 10, 7)
+    assert llm._claude_answer(lines({"type": "result", "result": "hi", "usage": usage})) == ("hi", 10, 7)
+    limit = {
+        "type": "assistant",
+        "error": "rate_limit",
+        "message": {"model": "<synthetic>", "content": [{"text": "x"}]},
+    }
+    with pytest.raises(llm.LLMError, match="resets 3pm"):
+        llm._claude_answer(lines(limit, end, {"type": "result", "is_error": True, "result": "limit, resets 3pm"}))
+    with pytest.raises(ConnectionError):
+        llm._claude_answer(lines(said))
+
+
+def test_a_request_that_hangs_gets_a_second_one_beside_it(monkeypatch):
+    killed, let_go = [], threading.Event()
+
+    class Process:
+        def __init__(self, number):
+            self.number = number
+
+        def kill(self):
+            killed.append(self.number)
+            if self.number == 1:
+                let_go.set()
+
+    numbers = iter((1, 2))
+    monkeypatch.setattr(llm, "CLI_PATIENCE", 0.1)
+    monkeypatch.setattr(llm, "_claude_take", lambda args: (Process(next(numbers)), threading.Timer(9, print)))
+    monkeypatch.setattr(llm, "_claude_read", lambda p, m: ("second", 1, 1) if p.number == 2 else let_go.wait(5))
+    assert asyncio.run(llm._claude_cli({"model": ""}, "s", "t", b"")) == ("second", 1, 1)
+    assert sorted(killed) == [1, 2]
+
+
+def test_a_guarded_login_asks_even_when_the_task_never_does(monkeypatch):
+    logins = [{"name": "Shop", "user": "ann", "ask": True}, {"name": "Mail", "user": "", "ask": False}]
+    fill = lambda name: {"actions": [TAP, {"action": "login", "login": name, "field": "password"}]}
+    phone = Phone(works=("tap", "login"))
+    run, ok, _ = go(monkeypatch, phone, [fill("shop"), fill("Mail"), DONE], answers=[False], logins=logins)
+    assert ok and phone.acted == ["tap", "tap", "login"]  # refused for Shop, not asked for Mail
+    assert run.steps[1]["outcome"] == "the owner refused this step"

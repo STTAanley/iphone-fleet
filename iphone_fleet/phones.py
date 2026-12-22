@@ -13,11 +13,13 @@ import base64
 import contextlib
 import io
 import json
+import logging
 import time
 
 from packaging.version import Version
 from PIL import Image
 
+log = logging.getLogger("phones")
 NATIVE_MIN_IOS = Version("27.0")
 DIRECT_MIN_IOS = Version("17.0")
 SCROLLS = {  # finger path that reveals content in the named direction
@@ -46,20 +48,24 @@ class NeedsAction(Exception):
 
 class Phone:
     live_url = None  # set when the backend has a full live viewer of its own
+    streams = False  # True when frames() delivers pictures by itself
+    cameras = 1  # how many pictures can be taken at the same time
 
     def __init__(self, udid, live_port):
         self.udid, self.live_port = udid, live_port
         self.status, self.detail, self.ios, self.name = "connecting", "", "", ""
         self.model = ""  # what Apple calls it, e.g. "iPhone 11"
+        self.product = ""  # and its technical name, e.g. "iPhone12,1"
         self.location = None  # the simulated [latitude, longitude], None for the real one
         self.provider = None  # what Apple's developer services are reached through
         self._gps = None
+        self._down = None  # where and when a finger went down
 
     async def run(self):
         """Connect, set status to "ready", and return or raise once the connection is over."""
         raise NotImplementedError
 
-    async def image(self):
+    async def image(self, camera=0):
         """The current screen as PNG or JPEG bytes."""
         raise NotImplementedError
 
@@ -83,6 +89,9 @@ class Phone:
     async def type(self, text):
         raise NotImplementedError
 
+    async def forget(self):
+        """Clear what typing a password may have left on the phone's clipboard."""
+
     async def key(self, name):
         raise NotImplementedError
 
@@ -96,11 +105,14 @@ class Phone:
     async def launch(self, bundle_id):
         raise NotImplementedError
 
-    async def frames(self):
-        """Live JPEG/PNG frames, for backends without a live_url."""
-        while True:
-            yield await self.image()
-            await asyncio.sleep(0.05)
+    async def touch(self, phase, x, y):
+        """One moment of a finger: "down", "move" or "up". Here the gesture is only done once it is known."""
+        if phase == "down":
+            self._down = x, y, time.monotonic()
+        elif phase == "up" and self._down:
+            (x0, y0, since), self._down = self._down, None
+            seconds = min(max(time.monotonic() - since, 0.06), 3)
+            await (self.drag(x0, y0, x, y, seconds) if abs(x - x0) + abs(y - y0) > 0.02 else self.press(x, y, seconds))
 
     async def act(self, a):
         """Run one action, e.g. {"action": "tap", "x": 0.5, "y": 0.5}. Raises ValueError on a bad one."""
@@ -120,6 +132,10 @@ class Phone:
             if not 0.05 <= seconds <= 5:
                 raise ValueError("seconds must be between 0.05 and 5")
             await self.drag(*points, seconds)
+        elif kind == "touch":
+            if a.get("phase") not in ("down", "move", "up"):
+                raise ValueError("phase must be down, move or up")
+            await self.touch(a["phase"], _unit(a, "x"), _unit(a, "y"))
         elif kind == "scroll":
             if a.get("direction") not in SCROLLS:
                 raise ValueError(f"direction must be one of {list(SCROLLS)}")
@@ -128,6 +144,8 @@ class Phone:
             if not isinstance(a.get("text"), str) or not a["text"]:
                 raise ValueError("text must be a non-empty string")
             await self.type(a["text"])
+            if a.get("secret"):
+                await self.forget()
         elif kind == "key":
             key = a.get("key")
             if key in KEYS:
@@ -151,6 +169,17 @@ class Phone:
             self.location = None
         else:
             raise ValueError(f"unknown action {kind!r}")
+
+    async def _photo(self, camera):
+        """A screenshot from one of the connections of _cameras(). One that falls silent is not used again."""
+        for number in [camera, *range(len(self.camera))]:
+            if number not in self.silent:
+                try:
+                    return await asyncio.wait_for(self.camera[number].get_screenshot(), 5)
+                except TimeoutError:
+                    log.warning("screenshot connection %d fell silent", number)
+                    self.silent.add(number)
+        raise ConnectionError("no screenshot connection answers")
 
     async def simulate_location(self, place):
         """Make every app see [latitude, longitude], or the real position again for None."""
@@ -197,6 +226,11 @@ def _number(a, key, low, high):
     return value
 
 
+def _edge(x, y):
+    """iOS tells a swipe that starts at an edge (go home, go back, notifications) by this mark."""
+    return 3 if y > 0.97 else 1 if y < 0.02 else 2 if x < 0.02 else 4 if x > 0.98 else 0
+
+
 def _is_black(picture):
     return all(high < 6 for _, high in Image.open(io.BytesIO(picture)).convert("RGB").getextrema())
 
@@ -220,6 +254,7 @@ async def _connect(phone):
         raise NeedsAction(f"Unlock the phone, reconnect the cable and tap Trust ({type(e).__name__})") from None
     phone.ios = lockdown.product_version
     phone.name = lockdown.all_values.get("DeviceName", "")
+    phone.product = lockdown.product_type
     phone.model = (lockdown.display_name or "").split(" (")[0]  # "iPhone 8 (GSM)" is an iPhone 8
     if Version(phone.ios) >= Version("16.0") and not await lockdown.get_developer_mode_status():
         with contextlib.suppress(Exception):
@@ -245,6 +280,21 @@ async def enable_developer_mode(udid):
             ) from None
 
 
+@contextlib.asynccontextmanager
+async def _cameras(phone, provider, count):
+    """Separate connections for screenshots, because each one takes only one at a time."""
+    from pymobiledevice3.services.dvt.instruments.dvt_provider import DvtProvider
+    from pymobiledevice3.services.dvt.instruments.screenshot import Screenshot
+
+    async with contextlib.AsyncExitStack() as stack:
+        phone.camera, phone.silent = [], set()
+        for _ in range(count):
+            dvt = await stack.enter_async_context(DvtProvider(provider))
+            phone.camera.append(await stack.enter_async_context(Screenshot(dvt)))
+        phone.cameras = count
+        yield
+
+
 async def _mount(provider):
     from pymobiledevice3.exceptions import AlreadyMountedError
     from pymobiledevice3.services.mobile_image_mounter import auto_mount
@@ -267,12 +317,11 @@ async def _list_apps(provider):
 
 class DirectPhone(Phone):
     HID = "com.apple.coredevice.hid.indigo"
+    _let_go = None  # the timer that lifts a forgotten finger
 
     async def run(self):
         from pymobiledevice3.remote.core_device.hid_service import IndigoHIDService, UniversalHIDServiceService
         from pymobiledevice3.remote.userspace_tunnel import UserspaceRsdTunnel
-        from pymobiledevice3.services.dvt.instruments.dvt_provider import DvtProvider
-        from pymobiledevice3.services.dvt.instruments.screenshot import Screenshot
 
         async with await _connect(self):
             pass
@@ -289,12 +338,11 @@ class DirectPhone(Phone):
             if self.HID not in self.rsd.peer_info["Services"]:
                 raise NeedsAction(f"iOS {self.ios} does not accept touches from a computer, update the phone")
             async with (
-                DvtProvider(self.rsd) as dvt,
-                Screenshot(dvt) as self.camera,
+                _cameras(self, self.rsd, 4),
                 IndigoHIDService(self.rsd) as self.finger,
                 UniversalHIDServiceService(self.rsd) as self.board,
             ):
-                self.board_id, self.one_photo = None, asyncio.Lock()
+                self.board_id = None
                 self.awake_until = 0
                 self.broken = asyncio.get_running_loop().create_future()
                 self.status, self.detail = "ready", ""
@@ -321,26 +369,44 @@ class DirectPhone(Phone):
                 for state in (1, 2):  # down, up
                     await self._use(self.finger.send_button(0x07, 0xE1, state))
 
-    async def _use(self, call):
+    async def _use(self, call, seconds=15):
         """Await a call to the phone. If the service has failed, run() reconnects everything."""
         try:
-            return await asyncio.wait_for(call, 15)
+            return await asyncio.wait_for(call, seconds)
         except Exception as e:
             if not self.broken.done():
                 self.broken.set_exception(ConnectionError(f"lost a service of the phone: {e!r}"))
             raise
 
-    async def image(self):
-        async with self.one_photo:
-            return await self._use(self.camera.get_screenshot())
+    async def image(self, camera=0):
+        return await self._use(self._photo(camera), 20)
 
     async def apps(self):
         return await _list_apps(self.rsd)
 
     async def drag(self, x1, y1, x2, y2, seconds):
-        # iOS tells a swipe that starts at an edge (go home, go back, notifications) by this mark
-        edge = 3 if y1 > 0.97 else 1 if y1 < 0.02 else 2 if x1 < 0.02 else 4 if x1 > 0.98 else 0
-        await self._use(self.finger.drag(x1, y1, x2, y2, max(2, round(seconds * 60)), seconds, edge=edge))
+        steps = max(2, round(seconds * 60))
+        await self._use(self.finger.drag(x1, y1, x2, y2, steps, seconds, edge=_edge(x1, y1)))
+
+    async def touch(self, phase, x, y):
+        if phase == "down":
+            self._down = x, y, time.monotonic()
+        elif not self._down:
+            return
+        x0, y0, since = self._down
+        if phase == "up":
+            self._down = None
+            await asyncio.sleep(max(0, since + 0.05 - time.monotonic()))  # iOS misses shorter taps
+        await self._point(phase, x, y, _edge(x0, y0))
+        if self._let_go:
+            self._let_go.cancel()
+        if phase != "up":  # the panel repeats itself while a finger rests, so silence means it is gone
+            self._let_go = asyncio.get_running_loop().call_later(
+                3, lambda: asyncio.ensure_future(self.touch("up", x, y))
+            )
+
+    async def _point(self, phase, x, y, edge):
+        await self._use(self.finger.send_digitizer(x, y, {"down": 0, "move": 1, "up": 2}[phase], edge=edge))
 
     async def press(self, x, y, seconds):
         await self._use(self.finger.tap(x, y, seconds))
@@ -366,6 +432,10 @@ class DirectPhone(Phone):
         await self._keys(KEY_LEFT_GUI, KEY_V)
         await self._keys(KEY_LEFT_GUI)
         await self._keys()
+
+    async def forget(self):
+        await asyncio.sleep(0.5)  # the paste has to be over
+        await self._copy(" ")
 
     async def char(self, character):
         if character not in CHARACTERS:
@@ -453,7 +523,7 @@ class NativePhone(DirectPhone):
                 return
             await asyncio.sleep(0.2)
 
-    async def image(self):
+    async def image(self, camera=0):
         # ponytail: assumes the framebuffer and touch axes agree, true in portrait. Rotate by
         # stream._display_rotation if landscape apps turn out to need it.
         return (await self.capture.capture_screenshot(self.display))["image"]
@@ -488,6 +558,9 @@ class NativePhone(DirectPhone):
             await asyncio.sleep(seconds)
         finally:
             await self._touch("release", x, y)
+
+    async def _point(self, phase, x, y, edge):
+        await self._touch("release" if phase == "up" else "contact", x, y)
 
     async def _touch(self, kind, x, y):
         await self._hid("_handle_touch", type=kind, x=round(x * 65535), y=round(y * 65535))
@@ -533,6 +606,7 @@ class WdaPhone(Phone):
         try:
             await self._wait_for_wda(test)
             await self._new_session()
+            self.streams = True
             self.status, self.detail = "ready", ""
             await test
         finally:
@@ -543,10 +617,8 @@ class WdaPhone(Phone):
     async def _watch_only(self, provider):
         from pymobiledevice3.services.dvt.instruments.dvt_provider import DvtProvider
         from pymobiledevice3.services.dvt.instruments.process_control import ProcessControl
-        from pymobiledevice3.services.dvt.instruments.screenshot import Screenshot
 
-        async with DvtProvider(provider) as dvt, Screenshot(dvt) as self.camera, ProcessControl(dvt) as self.starter:
-            self.one_photo = asyncio.Lock()
+        async with DvtProvider(provider) as dvt, ProcessControl(dvt) as self.starter, _cameras(self, provider, 3):
             self.status, self.detail = "ready", f"iOS {self.ios} {NO_TOUCH}"
             while True:
                 await asyncio.sleep(5)
@@ -586,10 +658,9 @@ class WdaPhone(Phone):
                     raise
                 await self._new_session()
 
-    async def image(self):
+    async def image(self, camera=0):
         if self.wda is None:
-            async with self.one_photo:
-                return await self.camera.get_screenshot()
+            return await self._photo(camera)
         return base64.b64decode((await self.wda._request_json("GET", "/screenshot"))["value"])
 
     async def apps(self):
@@ -641,10 +712,6 @@ class WdaPhone(Phone):
 
     async def frames(self):
         """WebDriverAgent's own MJPEG stream, split into JPEG frames."""
-        if self.wda is None:
-            async for frame in super().frames():
-                yield frame
-            return
         conn = await self.lockdown.create_service_connection(self.MJPEG_PORT)
         async with conn:
             await conn.sendall(b"GET / HTTP/1.1\r\nHost: localhost\r\n\r\n")

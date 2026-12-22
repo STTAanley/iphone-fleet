@@ -105,6 +105,12 @@ def test_direct_touch_marks_edge_swipes_and_reports_a_lost_service():
         assert reports == [(0xE1,), (0xE1, 0xE2), (0xE1, 0xE2, 4), ()]
         with pytest.raises(ValueError):
             await phone.act({"action": "key", "key": "ab"})
+        moments = []
+        phone._point = lambda *what: asyncio.sleep(0, moments.append(what))
+        await phone.act({"action": "touch", "phase": "move", "x": 0.5, "y": 0.5})  # nothing is down yet
+        for phase, y in (("down", 0.99), ("move", 0.6), ("up", 0.3)):
+            await phone.act({"action": "touch", "phase": phase, "x": 0.5, "y": y})
+        assert moments == [("down", 0.5, 0.99, 3), ("move", 0.5, 0.6, 3), ("up", 0.5, 0.3, 3)]  # from the bottom edge
         with pytest.raises(ConnectionError):
             await phone.act({"action": "tap", "x": 0.5, "y": 0.5})
         assert isinstance(phone.broken.exception(), ConnectionError)  # run() sees this and reconnects
@@ -131,6 +137,38 @@ def test_ios_16_without_the_helper_app_can_be_watched_but_not_touched():
     ):
         with pytest.raises(ValueError, match="WebDriverAgent"):
             asyncio.run(phone.act(action))
+
+
+def test_developer_mode_is_turned_on_only_when_allowed(monkeypatch, tmp_path):
+    from iphone_fleet import hub as module
+
+    turned_on = []
+
+    async def enable(udid):
+        turned_on.append(udid)
+        if udid == "locked":
+            raise ValueError("The phone has a passcode")
+
+    monkeypatch.setattr(module, "HOME", tmp_path)
+    monkeypatch.setattr(module, "enable_developer_mode", enable)
+    monkeypatch.setattr(module.Device, "start", lambda self: None)
+    monkeypatch.setattr(module.Device, "refresh", lambda self: asyncio.sleep(0))
+
+    async def scenario():
+        hub = module.Hub()
+        hub.connected = lambda: asyncio.sleep(0, ["open", "locked", "fine"])
+        hub.devices = {u: module.Device(u, None, {}) for u in ("open", "locked", "fine")}
+        for u in ("open", "locked"):
+            hub.devices[u].state = {"status": "needs_action", "detail": "Turn on Settings > ... > Developer Mode"}
+        for allowed in (False, True):
+            hub.settings["auto_developer_mode"] = allowed
+            watching = asyncio.create_task(hub.watch())
+            await asyncio.sleep(1.3)  # two rounds
+            watching.cancel()
+            assert sorted(turned_on) == (["locked", "open"] if allowed else [])  # and each only once
+        assert not any(d.switching for d in hub.devices.values())
+
+    asyncio.run(scenario())
 
 
 class FakeAI(BaseHTTPRequestHandler):
@@ -317,14 +355,45 @@ def test_one_action_on_many_phones(hub):
     assert hub.post("/api/act", json={"udids": both, "action": {"action": "reset_location"}}).status_code == 200
 
 
-def test_live_stream(hub):
-    with hub.stream("GET", "/api/devices/demo-01/live") as r:
-        data = b""
+def test_pictures_of_all_phones_over_one_connection(hub):
+    seen, data, asked = {}, b"", False
+    with hub.stream("GET", "/api/pictures/panel1") as r:
         for chunk in r.iter_raw():
+            if not asked:
+                asked = hub.post("/api/watch/panel1", json={"demo-01": [400, 4], "demo-02": [800, 1]}).json()["ok"]
             data += chunk
-            if data.count(b"--frame") >= 3:
+            while len(data) >= 5 and len(data) >= 5 + data[4] + (size := int.from_bytes(data[:4], "big")):
+                udid, picture = data[5 : 5 + data[4]].decode(), data[5 + data[4] : 5 + data[4] + size]
+                data = data[5 + len(udid) + size :]
+                if udid:
+                    seen[udid] = Image.open(io.BytesIO(picture)).size[1]
+            if seen == {"demo-01": 400, "demo-02": 800}:
                 break
-    assert len(list(MjpegSplitter().feed(data))) >= 2
+    assert hub.post("/api/watch/nobody", json={}).json() == {"ok": False}
+
+
+def test_a_login_is_typed_but_never_shown(hub):
+    login = {"name": "Shop", "user": "ann", "password": "s3cret pass", "phones": ["demo-01"]}
+    assert hub.put("/api/logins/shop", json=login).status_code == 200
+    assert hub.put("/api/logins/shop", json={**login, "password": ""}).status_code == 200  # empty keeps it
+    config = (hub.home / "config.json").read_text()
+    assert "s3cret" not in hub.get("/api/state").text and (sys.platform != "win32" or "s3cret" not in config)
+    act = lambda udid, **a: hub.post(f"/api/devices/{udid}/act", json=a).status_code
+    assert act("demo-01", action="open_app", app="Notes") == 200
+    assert act("demo-01", action="tap", x=0.5, y=0.2) == 200
+    before = hub.get("/api/devices/demo-01/screen").content
+    assert act("demo-01", action="login", login="shop", field="password") == 200
+    assert hub.get("/api/devices/demo-01/screen").content != before
+    assert act("demo-02", action="login", login="shop", field="password") == 400  # meant for the other phone
+    assert act("demo-01", action="login", login="shop", field="pin") == 400
+    assert "s3cret" not in "".join(f.read_text(errors="replace") for f in (hub.home / "logs").glob("*.log"))
+    hub.delete("/api/logins/shop")
+
+
+def test_settings(hub):
+    assert hub.put("/api/settings", json={"rules": "Be brief", "nonsense": 1}).json()["rules"] == "Be brief"
+    assert hub.put("/api/settings", json={"auto_developer_mode": "yes"}).status_code == 400
+    assert "nonsense" not in hub.get("/api/state").json()["settings"]
 
 
 def test_mcp(hub):

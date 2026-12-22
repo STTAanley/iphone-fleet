@@ -63,39 +63,40 @@ svg.i { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-widt
 .icon:hover:not(:disabled), .icon[aria-pressed=true] { color: var(--ink); background: var(--veil) }
 
 /* ---- The wall ---- */
-#wall { position: fixed; inset: 0; overflow: hidden auto; scrollbar-width: none }
-#wall.far { overflow-y: auto }
-.phone { position: absolute; left: 0; top: 0; width: var(--w); transition: transform .65s var(--ease), width .65s var(--ease), opacity .4s var(--ease) }
-.phone.off { opacity: 0; pointer-events: none }
-.aura { position: absolute; left: -16%; top: -7%; width: 132%; height: calc(var(--w) / var(--ar) * 1.14); filter: blur(calc(var(--w) * .13)) saturate(1.5); opacity: .42; pointer-events: none; transition: opacity .6s var(--ease) }
-.glass { position: relative; width: 100%; aspect-ratio: var(--ar); border-radius: calc(var(--w) * .135); background: #000; cursor: pointer; touch-action: none; user-select: none;
-  box-shadow: 0 0 0 calc(var(--w) * .024) #08090b, 0 0 0 calc(var(--w) * .024 + 1px) light-dark(rgb(15 17 21 / .5), rgb(255 255 255 / .22)), 0 calc(var(--w) * .12) calc(var(--w) * .22) calc(var(--w) * -.1) rgb(0 0 0 / .55);
-  transition: transform .35s var(--ease), box-shadow .35s var(--ease) }
-.phone.button .glass { border-radius: calc(var(--w) * .045) }
-.glass > :is(img, iframe) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border: 0; border-radius: inherit; pointer-events: none; display: block }
-.glass > iframe { pointer-events: auto }
-.glass > .live { opacity: 0; transition: opacity .3s }
-.glass > .live.on { opacity: 1 }
-.glass:active { transform: scale(.985) }
-.controlling .glass:active { transform: none }
+#wall { position: fixed; inset: 0; overflow: hidden auto; scrollbar-width: none; --mm: 1px }
+.phone { position: absolute; left: 0; top: 0; transform-origin: 0 0; transition: opacity .35s var(--ease); contain: layout style }
+.phone.off { opacity: 0; visibility: hidden; transition: opacity .3s var(--ease), visibility .3s }
+.aura { position: absolute; left: -16%; top: -8%; width: 132%; height: calc(100% - 20px); filter: blur(calc(var(--mm) * 9)) saturate(1.5); opacity: .42; pointer-events: none; transition: opacity .6s var(--ease) }
+.body { position: relative; background: #050607; box-shadow: 0 0 0 calc(var(--mm) * .35) #1b1d21, 0 0 0 calc(var(--mm) * .95) #8b8f96, 0 0 0 calc(var(--mm) * 1.05) #3c3f45, 0 calc(var(--mm) * 9) calc(var(--mm) * 16) calc(var(--mm) * -6) rgb(0 0 0 / .6) }
+.glass { position: absolute; background: #000; cursor: pointer; touch-action: none; user-select: none; overflow: hidden }
+.glass > :is(canvas, iframe) { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block }
+.screen { pointer-events: none }
+.notch, .island { position: absolute; left: 50%; translate: -50% 0; background: #050607; pointer-events: none; z-index: 1 }
+.notch { border-radius: 0 0 var(--r) var(--r) } .island { border-radius: var(--r); background: #000 }
+.ear { position: absolute; background: #23262b; border-radius: 9px }
+.homekey { position: absolute; padding: 0; border-radius: 50%; background: #0c0d0f; box-shadow: inset 0 0 0 calc(var(--mm) * .3) #3a3e45 }
+.homekey:hover:not(:disabled) { background: #1b1e23 }
+.key { position: absolute; width: calc(var(--mm) * 1.2); min-width: 2px; padding: 0; border-radius: 1px; background: #74787f; z-index: -1 }
+.key::after { content: ""; position: absolute; inset: -3px -7px }  /* easier to hit than it looks */
+.key:hover:not(:disabled) { background: #d5d8dd }
+.key:active:not(:disabled) { transform: none; background: #fff }
 .controlling .glass { cursor: none }
-.phone.picked .glass { box-shadow: 0 0 0 calc(var(--w) * .024) #08090b, 0 0 0 calc(var(--w) * .024 + 3px) light-dark(#e8eaee, #0b0d10), 0 0 0 calc(var(--w) * .024 + 5.5px) var(--ink), 0 calc(var(--w) * .12) calc(var(--w) * .22) calc(var(--w) * -.1) rgb(0 0 0 / .55) }
+.phone.picked .body { box-shadow: 0 0 0 calc(var(--mm) * .35) #1b1d21, 0 0 0 calc(var(--mm) * .95) #8b8f96, 0 0 0 calc(var(--mm) * .95 + 3px) light-dark(#e8eaee, #0b0d10), 0 0 0 calc(var(--mm) * .95 + 5.5px) var(--ink) }
 .choosing .phone:not(.picked) { opacity: .42 }
 .choosing .phone:not(.picked):hover { opacity: .8 }
-.phone[data-s=asleep] .aura { opacity: 0 }
+.phone[data-s=asleep] .aura, .phone:is([data-s=trouble], [data-s=connecting]) .aura { opacity: 0 }
 .phone[data-s=waiting] .aura { opacity: 1; background: var(--you); border-radius: 30% }
-.veil { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 12%; text-align: center; color: #aab2bd; font-size: clamp(11px, calc(var(--w) * .062), 15px); line-height: 1.4; border-radius: inherit }
-.veil { pointer-events: none }
-.veil button { pointer-events: auto;  background: rgb(255 255 255 / .16); color: #fff; white-space: normal; font-size: inherit; padding: 9px 16px; border-radius: 18px }
-.tag { text-align: center; padding-top: calc(var(--w) * .024 + 13px); display: grid; gap: 1px; width: 100% }
+.veil { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 11%; text-align: center; color: #aab2bd; font-size: clamp(11px, calc(var(--mm) * 4.2), 15px); line-height: 1.4; pointer-events: none }
+.veil button { pointer-events: auto; background: rgb(255 255 255 / .16); color: #fff; white-space: normal; font-size: inherit; padding: 9px 16px; border-radius: 18px }
+.tag { text-align: center; padding-top: calc(var(--mm) + 11px); display: grid; gap: 1px; margin-inline: -8px }
 .tag b { font-weight: 600; font-size: 14px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 6px }
 .tag b[contenteditable]:focus { outline: 2px solid var(--ai); text-overflow: clip }
 .tag span { color: var(--soft); font-size: 12.5px; line-height: 1.35; height: 2.7em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical }
 .phone[data-s=working] .tag span { color: var(--ai) } .phone[data-s=waiting] .tag span { color: var(--you) } .phone[data-s=trouble] .tag span { color: var(--bad) }
 .dense .tag span { display: none }
-.dense .tag { padding-top: 8px } .dense .tag b { font-size: 12.5px; font-weight: 500 }
+.dense .tag { padding-top: calc(var(--mm) + 5px) } .dense .tag b { font-size: 12.5px; font-weight: 500 }
 
-.finger { position: absolute; width: calc(var(--w) * .15); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(rgb(255 255 255 / .55), rgb(255 255 255 / .18)); box-shadow: 0 0 0 1.5px #fff, 0 2px 14px rgb(0 0 0 / .45); opacity: 0; scale: 1.5; pointer-events: none; transition: opacity .3s var(--ease), scale .3s var(--ease) }
+.finger { position: absolute; width: calc(var(--mm) * 9); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(rgb(255 255 255 / .55), rgb(255 255 255 / .18)); box-shadow: 0 0 0 1.5px #fff, 0 2px 14px rgb(0 0 0 / .45); opacity: 0; scale: 1.5; pointer-events: none; z-index: 2; transition: opacity .3s var(--ease), scale .3s var(--ease) }
 .finger.on { opacity: 1; scale: 1; transition-duration: .08s }
 .finger.near { opacity: .55; scale: 1.1; transition-duration: .08s }
 .finger.ai { animation: touch 2.2s var(--ease); background: radial-gradient(rgb(124 196 255 / .6), rgb(124 196 255 / .12)); box-shadow: 0 0 0 2px #7cc4ff, 0 0 24px 4px rgb(124 196 255 / .55) }
@@ -103,7 +104,7 @@ svg.i { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-widt
 #lasso { position: fixed; border: 1px solid var(--ink); background: var(--veil); border-radius: 8px; pointer-events: none; z-index: 2 }
 
 /* ---- The island: every control there is ---- */
-#island { position: fixed; z-index: 4; bottom: 22px; left: calc((100vw - var(--side, 0px)) / 2); translate: -50% 0; width: min(1100px, calc(100vw - var(--side, 0px) - 32px)); background: var(--glass); backdrop-filter: blur(34px) saturate(1.7); border-radius: 32px; padding: 10px;
+#island { position: fixed; z-index: 4; bottom: 22px; left: calc((100vw - var(--side, 0px)) / 2); translate: -50% 0; width: min(1190px, calc(100vw - var(--side, 0px) - 32px)); background: var(--glass); backdrop-filter: blur(34px) saturate(1.7); border-radius: 32px; padding: 10px;
   box-shadow: inset 0 1px 0 var(--lit), 0 0 0 1px var(--edge), 0 26px 60px -18px rgb(0 0 0 / .5); transition: left .55s var(--ease), width .55s var(--ease) }
 #say { display: flex; gap: 8px; align-items: end }
 #say textarea { background: none; resize: none; field-sizing: content; min-height: 46px; max-height: 24dvh; padding: 11px 8px; font-size: 17px; line-height: 24px; letter-spacing: -.008em; outline: 0 }
@@ -160,25 +161,39 @@ dialog[open] { animation: rise .45s var(--ease) }
 dialog::backdrop { background: light-dark(rgb(15 17 21 / .28), rgb(0 0 0 / .55)); backdrop-filter: blur(6px) }
 dialog > header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 22px 24px 14px 32px; background: var(--solid) }
 dialog h1 { font-size: 24px; letter-spacing: -.02em }
-#models .cols { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 28px; padding: 6px 32px 32px }
-#models h3 { font-size: 13px; font-weight: 500; color: var(--soft); margin: 14px 0 6px; letter-spacing: 0 }
-#plist, #presets { display: grid; gap: 4px }
-#plist button, #presets button { text-align: left; border-radius: 14px; white-space: normal; line-height: 1.3; padding: 10px 14px }
-#presets button { background: none; color: var(--soft); padding-block: 7px }
-#plist button[aria-pressed=true], #presets button[aria-pressed=true] { background: var(--ink); color: light-dark(#fff, #0b0d10) }
-#pform { display: grid; gap: 14px; align-content: start }
-#pform label { display: grid; gap: 5px; font-size: 13px; color: var(--soft) }
-#pform :is(input, select) { color: var(--ink); font-size: 15px }
-#pform .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
+#settings { width: min(920px, calc(100vw - 32px)); height: min(700px, calc(100dvh - 48px)); overflow: hidden }
+#settings[open] { display: grid; grid-template: auto minmax(0, 1fr) / 190px minmax(0, 1fr) }
+#settings > header { grid-column: 1 / 3 }
+#tabs { display: grid; gap: 2px; align-content: start; padding: 4px 0 20px 20px }
+#tabs button { background: none; text-align: left; color: var(--soft); border-radius: 14px; padding: 9px 14px }
+#tabs button[aria-selected=true] { background: var(--veil); color: var(--ink); font-weight: 600 }
+.page { overflow: auto; padding: 4px 32px 32px; scrollbar-width: thin }
+.cols { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 26px }
+.page h3 { font-size: 13px; font-weight: 500; color: var(--soft); margin: 14px 0 6px; letter-spacing: 0 }
+.page h3:first-child { margin-top: 4px }
+.pick { display: grid; gap: 4px }
+.pick button { text-align: left; border-radius: 14px; white-space: normal; line-height: 1.3; padding: 9px 14px }
+.pick.more button { background: none; color: var(--soft); padding-block: 6px }
+.pick button[aria-pressed=true] { background: var(--ink); color: light-dark(#fff, #0b0d10) }
+.form { display: grid; gap: 14px; align-content: start }
+.form label { display: grid; gap: 5px; font-size: 13px; color: var(--soft) }
+.form :is(input, select, textarea) { color: var(--ink); font-size: 15px }
+.form .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
+.form label.tick { display: flex; align-items: center; gap: 10px; font-size: 15px; color: var(--ink) }
+.tick input { width: 18px; height: 18px; flex: none; accent-color: var(--ink) }
+.switch { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 20px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--edge) }
+.switch input { appearance: none; width: 46px; height: 28px; border-radius: 99px; padding: 0; background: var(--veil2); position: relative; cursor: pointer; grid-row: 1 / 3; grid-column: 2; transition: background .25s var(--ease) }
+.switch input::after { content: ""; position: absolute; width: 22px; height: 22px; left: 3px; top: 3px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .4); transition: translate .25s var(--ease) }
+.switch input:checked { background: var(--ok) } .switch input:checked::after { translate: 18px 0 }
 #guide .text { padding: 4px 32px 40px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 38px }
 #guide section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; line-height: 1.6 }
 #guide h2 { font-size: 21px; letter-spacing: -.018em }
 #guide h3 { font-size: 15px; margin-top: 8px; letter-spacing: 0 }
 #guide ul { padding-left: 20px; display: grid; gap: 6px }
 #guide kbd { font: inherit; font-size: 13px; background: var(--veil2); border-radius: 7px; padding: 2px 8px }
-#guide table { width: 100%; border-collapse: collapse; font-size: 14px }
-#guide :is(th, td) { text-align: left; padding: 10px 12px 10px 0; font-weight: 400; vertical-align: top }
-#guide th { color: var(--soft); font-size: 13px } #guide tr + tr { border-top: 1px solid var(--edge) }
+table { width: 100%; border-collapse: collapse; font-size: 14px }
+:is(th, td) { text-align: left; padding: 10px 12px 10px 0; font-weight: 400; vertical-align: top }
+th { color: var(--soft); font-size: 13px } tr + tr { border-top: 1px solid var(--edge) }
 .code { position: relative }
 .code button { position: absolute; top: 10px; right: 10px; font-size: 13px; padding: 5px 12px; color: #dfe4ea; background: rgb(255 255 255 / .12) }
 pre { margin: 0; background: #0b0d10; color: #dfe4ea; border-radius: 18px; padding: 18px 20px; overflow-x: auto; font: 13px/1.65 "Cascadia Mono", ui-monospace, Consolas, monospace }
@@ -199,7 +214,7 @@ html[lang=pl] [data-l=en], html[lang=en] [data-l=pl] { display: none !important 
   #who span, #run span { display: none } #run { padding: 0 6px } #who { padding: 0 14px }
   #tools { overflow-x: auto } #tools select { max-width: 110px }
   .ask { flex-wrap: wrap }
-  #models .cols { grid-template-columns: minmax(0, 1fr); padding-inline: 20px } #guide .text { padding-inline: 20px }
+  #settings[open] { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) } #settings > header { grid-column: 1 } #tabs { grid-auto-flow: column; overflow-x: auto; padding: 0 16px 10px } .cols { grid-template-columns: minmax(0, 1fr) } .page { padding-inline: 20px } #guide .text { padding-inline: 20px }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition-duration: .01s !important; animation-duration: .01s !important } .finger.ai { animation-duration: 2.2s !important; } }
 @media (prefers-reduced-transparency: reduce) { #island, #side { background: var(--solid); backdrop-filter: none } }
@@ -219,6 +234,8 @@ html[lang=pl] [data-l=en], html[lang=en] [data-l=pl] { display: none !important 
   <symbol id="list" viewBox="0 0 20 20"><path d="M3 10h3l2.200-5.500 3.600 11L14 10h3"/></symbol>
   <symbol id="chip" viewBox="0 0 20 20"><rect x="5" y="5" width="10" height="10" rx="2.600"/><path d="M8 2.500V5m4-2.500V5M8 15v2.500m4-2.500v2.500M2.500 8H5m-2.500 4H5m10-4h2.500M15 12h2.500"/></symbol>
   <symbol id="help" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.300"/><path d="M8 8a2 2 0 1 1 2.900 1.800c-.6.300-.9.700-.9 1.400M10 13.700v.1"/></symbol>
+  <symbol id="key" viewBox="0 0 20 20"><circle cx="6.800" cy="13.200" r="3.700"/><path d="m9.500 10.500 7-7m-2.600 2.600 2 2m-4.300.300 1.500 1.500"/></symbol>
+  <symbol id="gear" viewBox="0 0 20 20"><path d="M3 6h7m4 0h3M3 14h3m4 0h7"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="14" r="2"/></symbol>
   <symbol id="x" viewBox="0 0 20 20"><path d="m5.500 5.500 9 9m0-9-9 9"/></symbol>
   <symbol id="many" viewBox="0 0 20 20"><rect x="7.500" y="3" width="7.500" height="13" rx="2"/><path d="M5 5v9.500A2.500 2.500 0 0 0 7.500 17"/></symbol>
 </defs></svg>
@@ -231,7 +248,7 @@ html[lang=pl] [data-l=en], html[lang=en] [data-l=pl] { display: none !important 
   <span class="grow"></span>
   <button id="stopall" class="bad" data-t="stopAll" hidden></button>
   <button class="icon" id="openside" data-tip="activity" aria-pressed="false"><svg class="i"><use href="#list"/></svg></button>
-  <button class="icon" id="openmodels" data-tip="models"><svg class="i"><use href="#chip"/></svg></button>
+  <button class="icon" id="opensettings" data-tip="settings"><svg class="i"><use href="#gear"/></svg></button>
   <button class="icon" id="openguide" data-tip="guide"><svg class="i"><use href="#help"/></svg></button>
   <button class="icon" id="lang"></button>
 </header>
@@ -252,6 +269,7 @@ html[lang=pl] [data-l=en], html[lang=en] [data-l=pl] { display: none !important 
     <button data-tray="apps" aria-expanded="false"><svg class="i"><use href="#apps"/></svg><span data-t="apps"></span></button>
     <button data-tray="text" aria-expanded="false"><svg class="i"><use href="#text"/></svg><span data-t="text"></span></button>
     <button data-tray="place" aria-expanded="false"><svg class="i"><use href="#place"/></svg><span data-t="place"></span></button>
+    <button data-tray="logins" aria-expanded="false"><svg class="i"><use href="#key"/></svg><span data-t="logins"></span></button>
     <button data-tray="ready" aria-expanded="false"><svg class="i"><use href="#star"/></svg><span data-t="ready"></span></button>
     <button id="lockall"><svg class="i"><use href="#lock"/></svg><span data-t="lock"></span></button>
     <span class="grow"></span>
@@ -260,11 +278,12 @@ html[lang=pl] [data-l=en], html[lang=en] [data-l=pl] { display: none !important 
   </div>
 </div>
 
-<dialog id="models">
-  <header><h1 data-t="models"></h1><button class="icon" data-close data-tip="close"><svg class="i"><use href="#x"/></svg></button></header>
-  <div class="cols">
-    <div><h3 data-t="yourModels"></h3><div id="plist"></div><h3 data-t="addModel"></h3><div id="presets"></div></div>
-    <form id="pform">
+<dialog id="settings">
+  <header><h1 data-t="settings"></h1><button class="icon" data-close data-tip="close"><svg class="i"><use href="#x"/></svg></button></header>
+  <div id="tabs" role="tablist"><button role="tab" data-tab="models" data-t="models"></button><button role="tab" data-tab="logins" data-t="logins"></button><button role="tab" data-tab="phones" data-t="phones"></button><button role="tab" data-tab="rules" data-t="rules"></button></div>
+  <div class="page" data-page="models"><div class="cols">
+    <div><h3 data-t="yourModels"></h3><div id="plist" class="pick"></div><h3 data-t="addModel"></h3><div id="presets" class="pick more"></div></div>
+    <form id="pform" class="form">
       <p id="phint" class="soft small"></p>
       <label><span data-t="name"></span><input name="name" autocomplete="off"></label>
       <label id="purl"><span data-t="address"></span><input name="base_url" autocomplete="off"></label>
@@ -278,7 +297,29 @@ html[lang=pl] [data-l=en], html[lang=en] [data-l=pl] { display: none !important 
       <p id="presult" class="small" role="status"></p>
       <div class="row"><button class="main" data-t="save"></button><button type="button" id="ptest" data-t="test"></button><button type="button" id="pmodels" class="quiet" data-t="listModels"></button><span class="grow"></span><button type="button" id="pdelete" class="quiet bad" data-t="remove"></button></div>
     </form>
+  </div></div>
+  <div class="page" data-page="logins"><div class="cols">
+    <div><h3 data-t="yourLogins"></h3><div id="llist" class="pick"></div></div>
+    <form id="lform" class="form">
+      <p class="soft small" data-t="loginsHint"></p>
+      <label><span data-t="service"></span><input name="name" required autocomplete="off" placeholder="Instagram"></label>
+      <label><span data-t="user"></span><input name="user" autocomplete="off"></label>
+      <label><span data-t="password"></span><input name="password" type="password" autocomplete="new-password"></label>
+      <fieldset style="border:0;padding:0;margin:0"><legend class="small soft" data-t="onWhich" style="padding:0 0 6px"></legend><div id="lphones" style="display:grid;gap:6px"></div></fieldset>
+      <label class="tick"><input type="checkbox" name="ask"><span data-t="askEach"></span></label>
+      <div class="row"><button class="main" data-t="save"></button><span class="grow"></span><button type="button" id="ldelete" class="quiet bad" data-t="remove"></button></div>
+    </form>
+  </div></div>
+  <div class="page" data-page="phones">
+    <label class="switch"><span data-t="autoDev"></span><input type="checkbox" id="autodev"><span class="soft small" data-t="autoDevHint"></span></label>
+    <h3 data-t="yours" style="margin-top:22px"></h3><div id="plugged"></div>
+    <p style="margin-top:18px"><button type="button" id="prepare" data-t="prepare"></button></p><p class="soft small" data-t="prepareHint" style="margin-top:8px"></p>
   </div>
+  <form class="page form" data-page="rules" id="rform">
+    <p class="soft small" data-t="rulesHint"></p>
+    <label><span data-t="rules"></span><textarea name="rules" rows="8" data-ph="rulesExample"></textarea></label>
+    <div class="row"><button class="main" data-t="save"></button></div>
+  </form>
 </dialog>
 <dialog id="guide">
   <header><h1 data-t="guide"></h1><button class="icon" data-close data-tip="close"><svg class="i"><use href="#x"/></svg></button></header>
@@ -289,8 +330,14 @@ html[lang=pl] [data-l=en], html[lang=en] [data-l=pl] { display: none !important 
 <ul><li><b>Bez zaznaczenia</b> wszystko dotyczy wszystkich telefonów.</li>
 <li><b>Kliknij telefon</b>, żeby go zaznaczyć, albo przeciągnij po tle, żeby zaznaczyć kilka. <kbd>Ctrl</kbd> <kbd>A</kbd> zaznacza wszystkie, <kbd>Esc</kbd> odznacza.</li>
 <li><b>Napisz polecenie</b> na dole i naciśnij <kbd>Enter</kbd>. Każdy telefon dostaje własne AI. Wyniki zbiera Aktywność, skopiujesz je stamtąd do arkusza.</li>
-<li><b>Steruj</b> robi to samo ręcznie: jedno kliknięcie, przeciągnięcie lub klawisz trafia na wszystkie wybrane telefony naraz. Dwuklik w telefon steruje tylko nim.</li>
-<li><b>Grupy</b> zapiszesz po kliknięciu liczby telefonów po lewej. Nazwę telefonu zmienisz dwuklikiem.</li></ul></section>
+<li><b>Steruj</b> robi to samo ręcznie: jedno kliknięcie, przeciągnięcie lub klawisz trafia na wszystkie wybrane telefony naraz. Dwuklik w telefon steruje tylko nim. Kółko myszy przewija, a boczne przyciski telefonu działają jak prawdziwe.</li>
+<li><b>Grupy</b> zapiszesz po kliknięciu liczby telefonów po lewej. Nazwę telefonu zmienisz dwuklikiem.</li>
+<li><b>Różne dane na telefonach:</b> <code>{Ania|Bartek|Celina}</code> rozdziela po kolei, a <code>{telefon}</code> wstawia nazwę telefonu.</li></ul></section>
+<section><h2>Logowanie</h2>
+<ul><li>Zapisz login w Ustawieniach. Możesz podać inne konto dla każdego telefonu.</li>
+<li>AI samo dochodzi do ekranu logowania i prosi program o wpisanie hasła. Samego hasła nie widzi.</li>
+<li>Hasło wpiszesz też ręcznie: zaznacz telefony, stuknij pole i wybierz Loginy.</li>
+<li>O kod z SMS-a lub aplikacji AI zapyta Ciebie.</li></ul></section>
 <section><h2>Co umie AI, a czego nie</h2>
 <ul><li>Ogląda ekran, stuka, przewija, pisze i otwiera aplikacje. Odczytuje informacje i podaje je jako wynik.</li>
 <li>Jeden krok to jedno zapytanie do modelu, zwykle kilka do kilkunastu sekund.</li>
@@ -300,7 +347,8 @@ html[lang=pl] [data-l=en], html[lang=en] [data-l=pl] { display: none !important 
 <section><h2>Który iPhone co potrafi</h2>
 <ul><li><b>iOS 17.4 i nowszy:</b> wszystko, bez instalowania czegokolwiek na telefonie.</li>
 <li><b>iOS 15 i 16:</b> podgląd, aplikacje i lokalizacja. Dotyk i pisanie wymagają WebDriverAgent, podpisanego kontem Apple.</li>
-<li>Ustaw autoblokadę na Nigdy, wtedy telefony nie zasypiają.</li></ul></section>
+<li>Tryb dewelopera program włączy sam, jeśli pozwolisz na to w Ustawieniach, a telefon nie ma kodu. „Zaufaj” musisz stuknąć na telefonie.</li>
+<li>„Przygotuj telefony do pracy” w Ustawieniach wyłącza zasypianie.</li></ul></section>
 <section><h2>Własne programy</h2>
 <p>Skrypt w Pythonie steruje telefonami bez AI i bez kosztów. Dłuższy przykład: <code>examples/own_script.py</code>.</p>
 <pre>
@@ -325,7 +373,7 @@ claude mcp add iphone-fleet -- iphone-fleet mcp
 <pre>
 ollama pull huihui_ai/qwen3.5-abliterated:4b
 </pre>
-<ul><li>Potem dodaj Ollamę w Modelach AI, wpisz tę nazwę i kliknij „Sprawdź”. Dopiero ten test pokaże, czy model widzi ekran.</li>
+<ul><li>Potem dodaj Ollamę w Ustawieniach, wpisz tę nazwę i kliknij „Sprawdź”. Dopiero ten test pokaże, czy model widzi ekran.</li>
 <li>Model bez odmów rzadziej ostrzega przed ryzykiem, więc ustaw „Pyta przed każdym krokiem”. Za jego działania odpowiadasz Ty.</li>
 <li>Przy modelu lokalnym zrzuty ekranu zostają na tym komputerze. Dostawca w chmurze widzi zrzut z każdego kroku.</li></ul></section>
     </div>
@@ -334,8 +382,14 @@ ollama pull huihui_ai/qwen3.5-abliterated:4b
 <ul><li><b>With nothing selected</b>, everything applies to all phones.</li>
 <li><b>Click a phone</b> to select it, or drag over the background to select several. <kbd>Ctrl</kbd> <kbd>A</kbd> selects all, <kbd>Esc</kbd> clears.</li>
 <li><b>Write a task</b> at the bottom and press <kbd>Enter</kbd>. Every phone gets its own AI. Activity collects the results, ready to copy into a spreadsheet.</li>
-<li><b>Control</b> does the same by hand: one click, drag or key goes to all chosen phones at once. Double-click a phone to control only that one.</li>
-<li><b>Groups</b> are saved under the number of phones on the left. Double-click a phone's name to change it.</li></ul></section>
+<li><b>Control</b> does the same by hand: one click, drag or key goes to all chosen phones at once. Double-click a phone to control only that one. The mouse wheel scrolls, and the buttons on the phone's sides work.</li>
+<li><b>Groups</b> are saved under the number of phones on the left. Double-click a phone's name to change it.</li>
+<li><b>Different data per phone:</b> <code>{Ann|Ben|Cleo}</code> is dealt out in order, and <code>{phone}</code> is the phone's name.</li></ul></section>
+<section><h2>Logging in</h2>
+<ul><li>Save a login in Settings. Each phone can have its own account.</li>
+<li>The AI finds its way to the login screen and asks the program to type the password. It never sees the password itself.</li>
+<li>By hand: select the phones, tap the field and choose Logins.</li>
+<li>For a code from a text message or an app, the AI asks you.</li></ul></section>
 <section><h2>What the AI can and cannot do</h2>
 <ul><li>It looks at the screen, taps, scrolls, types and opens apps. It reads information and returns it as the result.</li>
 <li>One step is one request to the model, usually several seconds or more.</li>
@@ -345,7 +399,8 @@ ollama pull huihui_ai/qwen3.5-abliterated:4b
 <section><h2>What each iPhone can do</h2>
 <ul><li><b>iOS 17.4 and newer:</b> everything, with nothing installed on the phone.</li>
 <li><b>iOS 15 and 16:</b> the picture, apps and location. Touch and typing need WebDriverAgent, signed with an Apple account.</li>
-<li>Set Auto-Lock to Never, so the phones do not fall asleep.</li></ul></section>
+<li>The program turns on Developer Mode by itself, if you allow that in Settings and the phone has no passcode. Trust has to be tapped on the phone.</li>
+<li>“Prepare the phones for work” in Settings keeps them from falling asleep.</li></ul></section>
 <section><h2>Your own programs</h2>
 <p>A Python script drives the phones without AI. A longer example: <code>examples/own_script.py</code>.</p>
 <pre>
@@ -370,7 +425,7 @@ claude mcp add iphone-fleet -- iphone-fleet mcp
 <pre>
 ollama pull huihui_ai/qwen3.5-abliterated:4b
 </pre>
-<ul><li>Then add Ollama under AI models, enter that name and click Test. Only that shows whether the model sees the screen.</li>
+<ul><li>Then add Ollama in Settings, enter that name and click Test. Only that shows whether the model sees the screen.</li>
 <li>A model without refusals warns about risks less often, so choose “Asks before every step”. You are responsible for what it does.</li>
 <li>With a local model, screenshots stay on this computer. A cloud provider sees a screenshot of every step.</li></ul></section>
     </div>
@@ -379,26 +434,32 @@ ollama pull huihui_ai/qwen3.5-abliterated:4b
 <div id="toast" popover="manual" role="status"></div>
 
 <script>
-const phones = n => n === 1 ? "telefon" : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? "telefony" : "telefonów";
+const phonesPl = n => n === 1 ? "telefon" : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? "telefony" : "telefonów";
 const WORDS = {
   pl: {
-    other: "EN", all: n => n === 1 ? "1 telefon" : `Wszystkie ${n}`, some: n => `${n} ${phones(n)}`, say: "Powiedz, co mają zrobić", sayNone: "Najpierw dodaj model AI", run: "Uruchom", add: "Dodaj model", stopAll: "Zatrzymaj wszystko",
-    f_all: phones, f_working: n => n === 1 ? "pracuje" : "pracują", f_waiting: n => n === 1 ? "czeka na Ciebie" : "czekają na Ciebie", f_asleep: n => n === 1 ? "śpi" : "śpią", f_trouble: "wymaga uwagi",
+    other: "EN", all: n => n === 1 ? "1 telefon" : `Wszystkie ${n}`, some: n => `${n} ${phonesPl(n)}`, say: "Powiedz, co mają zrobić", sayNone: "Najpierw dodaj model AI", run: "Uruchom", add: "Dodaj model", stopAll: "Zatrzymaj wszystko",
+    f_all: phonesPl, f_working: n => n === 1 ? "pracuje" : "pracują", f_waiting: n => n === 1 ? "czeka na Ciebie" : "czekają na Ciebie", f_asleep: n => n === 1 ? "śpi" : "śpią", f_trouble: "wymaga uwagi",
     activity: "Aktywność", models: "Modele AI", guide: "Instrukcja", close: "Zamknij", control: "Steruj", leave: "Zakończ", home: "Ekran główny", apps: "Aplikacja", text: "Tekst", place: "Miejsce", ready: "Gotowe", lock: "Zablokuj",
-    approval: "Kiedy pytać", apRisky: "Pyta przed ryzykiem", apEvery: "Pyta przed każdym krokiem", apNever: "Nie pyta", hint: n => n === 1 ? "Klikaj i pisz jak na telefonie. Esc kończy." : `Każde kliknięcie i klawisz trafia na ${n} ${phones(n)}. Esc kończy.`,
+    approval: "Kiedy pytać", apRisky: "Pyta przed ryzykiem", apEvery: "Pyta przed każdym krokiem", apNever: "Nie pyta", hint: n => n === 1 ? "Klikaj i pisz jak na telefonie. Esc kończy." : `Każde kliknięcie i klawisz trafia na ${n} ${phonesPl(n)}. Esc kończy.`,
     asleep: "Śpi", loading: "Czekam na obraz", watch: "tylko podgląd", onlyWatch: "Te telefony mają tylko podgląd. Dotyk i pisanie wymagają iOS 17.4 albo WebDriverAgent.", skipped: n => `Pominięto, bo mają tylko podgląd: ${n}`, noneReady: "Żaden telefon nie jest gotowy.",
-    findApp: "Szukaj aplikacji", typeHere: "Tekst do wpisania w aktywne pole", typeOn: n => `Wpisz na: ${n} ${phones(n)}`, typed: "Wpisano", where: "Szerokość i długość, np. 52.2297, 21.0122", set: "Ustaw", real: "Prawdziwa lokalizacja", badPlace: "Wpisz szerokość i długość, na przykład 52.2297, 21.0122.", placed: "Lokalizacja ustawiona", placedBack: "Wróciła prawdziwa lokalizacja",
+    findApp: "Szukaj aplikacji", typeHere: "Tekst do wpisania w aktywne pole", typeOn: n => `Wpisz na: ${n} ${phonesPl(n)}`, typed: "Wpisano", where: "Szerokość i długość, np. 52.2297, 21.0122", set: "Ustaw", real: "Prawdziwa lokalizacja", badPlace: "Wpisz szerokość i długość, na przykład 52.2297, 21.0122.", placed: "Lokalizacja ustawiona", placedBack: "Wróciła prawdziwa lokalizacja",
     cities: [["Warszawa", 52.2297, 21.0122], ["Kraków", 50.0617, 19.9373], ["Gdańsk", 54.352, 18.6466], ["Wrocław", 51.1079, 17.0385], ["Berlin", 52.52, 13.405], ["Londyn", 51.5074, -0.1278], ["Nowy Jork", 40.7128, -74.006]],
     tasks: ["Otwórz Ustawienia i podaj wersję iOS oraz ile jest wolnego miejsca. Niczego nie zmieniaj.", "Otwórz Safari, znajdź pogodę na jutro w Warszawie i podaj temperaturę.", "Otwórz Notatki i zapisz notatkę o tytule Zakupy: mleko, chleb, kawa."], keep: "Zapisz to, co wpisano poniżej", kept: "Zapisano", writeFirst: "Najpierw wpisz zadanie w polu poniżej.",
     everyone: "Wszystkie telefony", keepGroup: "Zapisz zaznaczone jako grupę", groupName: "Nazwa grupy", remove: "Usuń", pickFirst: "Zaznacz telefony, żeby zapisać je jako grupę.",
     allow: "Zezwól", deny: "Odmów", allowAll: n => `Zezwól na wszystkie (${n})`, answer: "Odpowiedz", more: n => `i jeszcze ${n}`, pause: "Wstrzymaj", resume: "Wznów", stop: "Zatrzymaj", copy: "Kopiuj wyniki", copyCode: "Kopiuj", copied: "Skopiowano", again: "Powtórz", noRuns: "Tu zobaczysz zadania i ich wyniki.", doneOf: (a, b) => `${a} z ${b} zakończone`,
     s_queued: "W kolejce", s_running: "Pracuje", s_paused: "Wstrzymane", s_waiting: "Czeka na Ciebie", s_done: "Gotowe", s_failed: "Nie udało się", s_stopped: "Zatrzymane", tokens: n => `Tokeny: ${n}`,
-    a_tap: "stuknięcie", a_double_tap: "podwójne stuknięcie", a_long_press: "przytrzymanie", a_swipe: "przesunięcie", a_scroll: a => `przewinięcie ${{ up: "w górę", down: "w dół", left: "w lewo", right: "w prawo" }[a.direction]}`, a_type: a => `wpisanie „${a.text}”`, a_key: a => `klawisz ${a.key}`, a_button: a => a.button === "home" ? "ekran główny" : `przycisk ${a.button}`, a_open_app: a => `otwarcie: ${a.app}`, a_set_location: "zmiana lokalizacji", a_reset_location: "prawdziwa lokalizacja", a_wait: "czekanie", a_ask_user: "pytanie do Ciebie", a_done: "koniec", unchanged: "ekran się nie zmienił",
+    a_tap: "stuknięcie", a_double_tap: "podwójne stuknięcie", a_long_press: "przytrzymanie", a_swipe: "przesunięcie", a_scroll: a => `przewinięcie ${{ up: "w górę", down: "w dół", left: "w lewo", right: "w prawo" }[a.direction]}`, a_type: a => `wpisanie „${a.text}”`, a_key: a => `klawisz ${a.key}`, a_button: a => a.button === "home" ? "ekran główny" : `przycisk ${a.button}`, a_open_app: a => `otwarcie: ${a.app}`, a_set_location: "zmiana lokalizacji", a_reset_location: "prawdziwa lokalizacja", a_login: a => `wpisanie ${a.field === "password" ? "hasła" : "loginu"}: ${a.login}`, a_wait: "czekanie", a_ask_user: "pytanie do Ciebie", a_done: "koniec", unchanged: "ekran się nie zmienił",
     yourModels: "Twoje modele", addModel: "Dodaj", name: "Nazwa", address: "Adres (zgodny z OpenAI)", key: "Klucz API", model: "Model", coords: "Współrzędne", cPixel: "piksele", cNorm: "od 0 do 1000", parallel: "Zapytań naraz", save: "Zapisz", test: "Sprawdź", listModels: "Pokaż modele", saved: "Zapisano.", keyKept: "zapisany, puste nie zmienia", keyHint: "klucz albo env:NAZWA",
     testing: "Model ogląda obrazek i ma trafić w przycisk…", testOk: "Działa: model widzi ekran i trafia w przycisk.", testCoords: "Działa, ale z drugim rodzajem współrzędnych. Przestawiłem to, zapisz, żeby zostało.", testBad: a => `Model nie trafił w przycisk, więc się do tego nie nadaje. Jego odpowiedź: ${a}`, found: n => `Znalezione modele: ${n}. Wybierz w polu Model.`, noList: "Ten dostawca nie podaje listy modeli.",
     h_codex_cli: "Korzysta z Twojego planu ChatGPT przez Codex CLI. Zainstaluj go i raz uruchom „codex login”.", h_claude_cli: "Korzysta z Twojego planu Claude przez Claude Code. Zainstaluj go i raz się zaloguj.", h_ollama: "Za darmo i prywatnie, na Twoim komputerze. Model musi widzieć obrazy.",
     noPhones: "Podłącz iPhone'a", noPhonesText: "Kablem do tego komputera. Odblokuj go i stuknij Zaufaj, a pojawi się tutaj.", noUsb: "Brakuje sterownika Apple", noUsbText: "Na Windowsie zainstaluj iTunes ze strony apple.com (nie ze sklepu Microsoft) i uruchom program ponownie. Na Linuksie zainstaluj usbmuxd.", offline: "Program iPhone Fleet nie działa.",
     devMode: "Włącz tryb dewelopera", devModeAsk: "Tryb dewelopera pozwala temu komputerowi uruchamiać na telefonie oprogramowanie deweloperskie, przez co telefon jest słabiej chroniony. Telefon uruchomi się ponownie. Włączyć?", devModeWait: "Telefon uruchamia się ponownie",
+    settings: "Ustawienia", logins: "Loginy", phones: "Telefony", rules: "Zasady dla AI", volumeUp: "Głośniej", volumeDown: "Ciszej",
+    yourLogins: "Zapisane loginy", newLogin: "Nowy login", service: "Aplikacja lub strona", user: "Login lub e-mail", password: "Hasło", onWhich: "Na których telefonach", everyPhone: "Na wszystkich", askEach: "Pytaj mnie przed każdym użyciem", hasPassword: "zapisane, puste nie zmienia",
+    loginsHint: "AI widzi tylko nazwę i prosi program o wpisanie. Hasło nigdy nie trafia do modelu, a na dysku jest zaszyfrowane.", noLogins: "Nie ma jeszcze loginów dla tych telefonów.", addLogin: "Dodaj login", typeUser: "Wpisz login", typePassword: "Wpisz hasło",
+    autoDev: "Włączaj tryb dewelopera automatycznie", autoDevHint: "Dotyczy każdego podłączonego telefonu bez kodu blokady. Telefon uruchomi się przy tym ponownie i będzie słabiej chroniony.", prepare: "Przygotuj telefony do pracy", prepareHint: "AI ustawi autoblokadę na Nigdy, żeby telefony nie zasypiały.",
+    prepareTask: "Otwórz Ustawienia > Ekran i jasność > Autoblokada i wybierz Nigdy. Jeśli tej opcji nie ma, wybierz najdłuższy czas. Niczego innego nie zmieniaj.",
+    rulesHint: "Dołączane do każdego zadania na każdym telefonie.", rulesExample: "Np. Nie klikaj reklam. Gdy aplikacja prosi o ocenę, wybierz Nie teraz.", retry: n => `Ponów nieudane (${n})`, perPhone: "Różne dane na telefonach: {Ania|Bartek|Celina} rozdziela po kolei, {telefon} wstawia nazwę.",
     yours: "Twoje telefony teraz", c: ["Telefon", "Obraz", "Aplikacje i lokalizacja", "Dotyk i pisanie"], yes: "tak", no: "nie", notYet: "niepołączony", rename: "Kliknij dwa razy, żeby zmienić nazwę",
   },
   en: {
@@ -413,12 +474,18 @@ const WORDS = {
     everyone: "All phones", keepGroup: "Save the selection as a group", groupName: "Group name", remove: "Remove", pickFirst: "Select phones to save them as a group.",
     allow: "Allow", deny: "Refuse", allowAll: n => `Allow all (${n})`, answer: "Answer", more: n => `and ${n} more`, pause: "Pause", resume: "Resume", stop: "Stop", copy: "Copy results", copyCode: "Copy", copied: "Copied", again: "Repeat", noRuns: "Tasks and their results appear here.", doneOf: (a, b) => `${a} of ${b} finished`,
     s_queued: "Queued", s_running: "Working", s_paused: "Paused", s_waiting: "Waiting for you", s_done: "Done", s_failed: "Failed", s_stopped: "Stopped", tokens: n => `Tokens: ${n}`,
-    a_tap: "tap", a_double_tap: "double tap", a_long_press: "long press", a_swipe: "swipe", a_scroll: a => `scroll ${a.direction}`, a_type: a => `type “${a.text}”`, a_key: a => `press ${a.key}`, a_button: a => `${a.button} button`, a_open_app: a => `open ${a.app}`, a_set_location: "change location", a_reset_location: "real location", a_wait: "wait", a_ask_user: "ask you", a_done: "finish", unchanged: "the screen did not change",
+    a_tap: "tap", a_double_tap: "double tap", a_long_press: "long press", a_swipe: "swipe", a_scroll: a => `scroll ${a.direction}`, a_type: a => `type “${a.text}”`, a_key: a => `press ${a.key}`, a_button: a => `${a.button} button`, a_open_app: a => `open ${a.app}`, a_set_location: "change location", a_reset_location: "real location", a_login: a => `type the ${a.field === "password" ? "password" : "login"} for ${a.login}`, a_wait: "wait", a_ask_user: "ask you", a_done: "finish", unchanged: "the screen did not change",
     yourModels: "Your models", addModel: "Add", name: "Name", address: "Address (OpenAI-compatible)", key: "API key", model: "Model", coords: "Coordinates", cPixel: "pixels", cNorm: "0 to 1000", parallel: "Requests at once", save: "Save", test: "Test", listModels: "List models", saved: "Saved.", keyKept: "saved, empty keeps it", keyHint: "key, or env:NAME",
     testing: "The model looks at a picture and must hit a button…", testOk: "Works: the model sees the screen and hits the button.", testCoords: "Works, but with the other kind of coordinates. I switched it for you, save to keep it.", testBad: a => `The model missed the button, so it is not suited to this. Its answer: ${a}`, found: n => `${n} models found, pick one in the Model field.`, noList: "This provider has no model list.",
     h_codex_cli: "Uses your ChatGPT plan through the Codex CLI. Install it and run “codex login” once.", h_claude_cli: "Uses your Claude plan through Claude Code. Install it and sign in once.", h_ollama: "Free and private, on your own computer. The model must be able to see images.",
     noPhones: "Plug in an iPhone", noPhonesText: "By cable, into this computer. Unlock it and tap Trust, and it appears here.", noUsb: "Apple's driver is missing", noUsbText: "On Windows, install iTunes from apple.com (not from the Microsoft Store) and restart this program. On Linux, install usbmuxd.", offline: "The iPhone Fleet program is not running.",
     devMode: "Turn on Developer Mode", devModeAsk: "Developer Mode lets this computer run developer software on the phone, which makes the phone less secure. The phone will restart. Turn it on?", devModeWait: "The phone is restarting",
+    settings: "Settings", logins: "Logins", phones: "Phones", rules: "Rules for the AI", volumeUp: "Volume up", volumeDown: "Volume down",
+    yourLogins: "Saved logins", newLogin: "New login", service: "App or site", user: "Login or e-mail", password: "Password", onWhich: "On which phones", everyPhone: "On all of them", askEach: "Ask me before each use", hasPassword: "saved, empty keeps it",
+    loginsHint: "The AI only sees the name and asks the program to type it. The password never reaches the model, and on Windows it is encrypted on disk.", noLogins: "There are no logins for these phones yet.", addLogin: "Add a login", typeUser: "Type login", typePassword: "Type password",
+    autoDev: "Turn on Developer Mode automatically", autoDevHint: "On every connected phone without a passcode. The phone restarts and is less protected afterwards.", prepare: "Prepare the phones for work", prepareHint: "The AI sets Auto-Lock to Never, so the phones do not fall asleep.",
+    prepareTask: "Open Settings > Display & Brightness > Auto-Lock and choose Never. If there is no such option, choose the longest time. Change nothing else.",
+    rulesHint: "Added to every task on every phone.", rulesExample: "E.g. Do not tap ads. When an app asks for a rating, choose Not now.", retry: n => `Retry failed (${n})`, perPhone: "Different data per phone: {Ann|Ben|Cleo} is dealt out in order, {phone} is the phone's name.",
     yours: "Your phones right now", c: ["Phone", "Picture", "Apps and location", "Touch and typing"], yes: "yes", no: "no", notYet: "not connected", rename: "Double-click to rename",
   },
 };
@@ -432,6 +499,7 @@ const DETAILS_PL = [
   [/^iOS (\S+) only shows.*/, "iOS $1: tylko podgląd, otwieranie aplikacji i lokalizacja. Dotyk i pisanie wymagają WebDriverAgent"],
   [/^The phone has a passcode.*/, "Telefon ma kod blokady, więc tryb dewelopera można włączyć tylko w jego Ustawieniach"],
   [/^Stopped by the owner/, "Zatrzymane przez Ciebie"], [/^Stopped after (\d+) steps.*/, "Przerwane po $1 krokach, bez końca zadania"],
+  [/^Turning on Developer Mode.*/, "Włączam tryb dewelopera, telefon uruchamia się ponownie"],
   [/^Opening the tunnel/, "Otwieram połączenie"], [/^Mounting Apple.*/, "Wgrywam obraz deweloperski Apple (za pierwszym razem pobiera go z sieci)"],
   [/^Starting the screen stream/, "Uruchamiam obraz"], [/^Starting WebDriverAgent/, "Uruchamiam WebDriverAgent"], [/^(Starting|Looking for the phone)$/, "Łączę się"], [/^The connection ended/, "Połączenie przerwane, łączę ponownie"],
 ];
@@ -440,10 +508,10 @@ const load = (key, fallback) => { try { return JSON.parse(localStorage[key]); } 
 const save = (key, value) => { localStorage[key] = JSON.stringify(value); };
 const FINAL = ["done", "failed", "stopped"];
 let lang = localStorage.lang || (navigator.language.startsWith("pl") ? "pl" : "en"), T = WORDS[lang];
-let state = { devices: [], runs: [], providers: [], usb_error: null }, presets = {}, editing = null;
+let state = { devices: [], runs: [], providers: [], logins: [], settings: {}, usb_error: null }, presets = {}, editing = null;
 let hands = null;            // the phones being controlled by hand, null while only watching
 let tray = null, side = false;
-const picked = new Set(), cards = new Map(), shape = {}, dark = {}, shownTouch = {}, opened = new Set(), full = {};
+const picked = new Set(), cards = new Map(), dark = {}, shownTouch = {}, opened = new Set(), full = {};
 const names = load("names", {});
 
 function h(tag, props, ...children) {
@@ -507,61 +575,102 @@ function translate() {
   $("lang").textContent = T.other;
 }
 
-// ---- The wall: the largest phones that fit, whatever their number
-let laid = "";
-function layout(force) {
+// ---- Every iPhone in its own shape, all at the same scale. Lengths are millimetres from Apple's data.
+let shapes = {}, laid = "", scale = 1;
+const seen = {};  // width / height of the picture, for a model that is not in the list yet or can be unfolded
+function shapeOf(d) {
+  const known = shapes[d.product];
+  if (known) return known.open && seen[d.udid] > 1 ? known.open : known;
+  const ratio = seen[d.udid] || .462, home = ratio > .5;
+  return home ? { w: 67.3, h: 138.4, sw: 58.4, sh: 58.4 / ratio, x: 4.4, y: (138.4 - 58.4 / ratio) / 2, r: 0, br: 9.5, top: "home", tw: 10.9, ty: 9.25 } : { w: 71.6, h: 147.6, sw: 65.1, sh: 65.1 / ratio, x: 3.25, y: (147.6 - 65.1 / ratio) / 2, r: 9, br: 12, top: "island", tw: 20.7, th: 6.1, ty: 2.2 };
+}
+const mm = v => `calc(var(--mm) * ${+v.toFixed(2)})`;
+function layout() {
   const shown = state.devices.filter(d => !hands || hands.includes(d.udid)), n = shown.length;
   const W = innerWidth - (side ? 412 : 0), narrow = innerWidth < 641;
   document.body.style.setProperty("--side", side && innerWidth > 900 ? "412px" : "0px");
-  const key = JSON.stringify([shown.map(d => [d.udid, shape[d.udid]]), W, innerHeight, !!hands]);
-  if (!force && key === laid) return;
+  const key = JSON.stringify([shown.map(d => [d.udid, d.product, seen[d.udid]]), W, innerHeight, !!hands, Object.keys(shapes).length]);
+  if (key === laid) return;
   laid = key;
-  const top = narrow ? 70 : 92, bottom = 158, pad = narrow ? 24 : 48, H = innerHeight - top - bottom;
-  const ratio = d => shape[d.udid] || .462;
-  let best = { h: 0 };
+  const top = narrow ? 66 : 84, bottom = 156, pad = narrow ? 20 : 44, H = innerHeight - top - bottom, gapX = n > 8 ? 26 : 48, gapY = 16;
+  let best = { s: 0, lines: [] };
   for (let rows = 1; rows <= n; rows++) {
-    const cols = Math.ceil(n / rows), gapX = n > 8 ? 26 : 54, gapY = 18, tag = H / rows > 300 ? 70 : 34;
-    let height = (H - gapY * (rows - 1)) / rows - tag;
-    const lines = Array.from({ length: rows }, (_, r) => shown.slice(r * cols, (r + 1) * cols));
-    const widest = Math.max(...lines.map(l => l.reduce((s, d) => s + ratio(d), 0)));
-    height = Math.min(height, (W - pad * 2 - gapX * (cols - 1)) / widest, 720);
-    if (height > best.h) best = { h: height, lines, gapX, gapY, tag };
+    const cols = Math.ceil(n / rows), tag = H / rows > 300 ? 66 : 30;
+    const lines = Array.from({ length: rows }, (_, r) => shown.slice(r * cols, (r + 1) * cols)).filter(l => l.length);
+    const tall = lines.reduce((sum, l) => sum + Math.max(...l.map(d => shapeOf(d).h)), 0), wide = Math.max(...lines.map(l => l.reduce((sum, d) => sum + shapeOf(d).w, 0)));
+    const s = Math.min((H - (tag + gapY) * lines.length + gapY) / tall, (W - pad * 2 - gapX * (cols - 1)) / wide, 4.6);
+    if (s > best.s) best = { s, lines, tag };
   }
-  if (n && best.h < 130) {  // very many phones: keep them recognisable and scroll
-    const cols = Math.max(1, Math.floor((W - pad * 2 + 22) / 92));
-    best = { h: 150, gapX: 22, gapY: 18, tag: 34, lines: Array.from({ length: Math.ceil(n / cols) }, (_, r) => shown.slice(r * cols, (r + 1) * cols)) };
+  if (n && best.s < .85) {  // very many phones: keep them recognisable and scroll
+    const cols = Math.max(1, Math.floor((W - pad * 2 + gapX) / (78 + gapX)));
+    best = { s: 1, tag: 30, lines: Array.from({ length: Math.ceil(n / cols) }, (_, r) => shown.slice(r * cols, (r + 1) * cols)) };
   }
-  document.body.classList.toggle("dense", best.tag === 34);
-  const total = n ? best.lines.length * (best.h + best.tag + best.gapY) - best.gapY : 0;
+  const before = scale;
+  scale = best.s || scale;
+  $("wall").style.setProperty("--mm", scale.toFixed(3) + "px");
+  document.body.classList.toggle("dense", best.tag === 30);
+  const heights = best.lines.map(l => Math.max(...l.map(d => shapeOf(d).h)) * scale), total = heights.reduce((a, b) => a + b + best.tag + gapY, -gapY);
   let y = top + Math.max(0, (H - total) / 2);
-  for (const line of best.lines || []) {
-    const width = line.reduce((s, d) => s + ratio(d) * best.h, 0) + best.gapX * (line.length - 1);
-    let x = (W - width) / 2;
+  best.lines.forEach((line, i) => {
+    let x = (W - line.reduce((sum, d) => sum + shapeOf(d).w * scale + gapX, -gapX)) / 2;
     for (const d of line) {
-      const w = ratio(d) * best.h, el = cards.get(d.udid);
-      el.style.setProperty("--w", w.toFixed(1) + "px");
-      el.style.setProperty("--ar", ratio(d));
-      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
-      x += w + best.gapX;
+      const s = shapeOf(d), el = cards.get(d.udid);
+      place(el, x, y + heights[i] - s.h * scale, before);  // they stand on the same line, like on a table
+      x += s.w * scale + gapX;
     }
-    y += best.h + best.tag + best.gapY;
-  }
+    y += heights[i] + best.tag + gapY;
+  });
+  watch();
 }
-addEventListener("resize", () => layout());
+// Moves on the graphics card only: the new size is set at once and grows from the old one.
+function place(el, x, y, before) {
+  const old = el.at, now = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+  el.at = { x, y };
+  el.style.transform = now;
+  if (old && !matchMedia("(prefers-reduced-motion: reduce)").matches) el.animate([{ transform: `translate(${old.x}px, ${old.y}px) scale(${before / scale})` }, { transform: now }], { duration: 520, easing: "cubic-bezier(.32, .72, 0, 1)" });
+}
+addEventListener("resize", layout);
 
 function newCard(d) {
-  const img = h("img", { alt: "", draggable: false, hidden: true }), glass = h("div", { className: "glass", tabIndex: 0 }, img, h("div", { className: "veil" }), h("i", { className: "finger" }));
-  const name = h("b", { title: T.rename });
-  const el = h("div", { className: "phone" }, h("canvas", { className: "aura", width: 9, height: 18 }), glass, h("div", { className: "tag" }, name, h("span")));
+  const glass = h("div", { className: "glass", tabIndex: 0 }, h("canvas", { className: "screen", width: 1, height: 1 }), h("div", { className: "veil" }), h("i", { className: "finger" }));
+  const name = h("b", { title: T.rename }), body = h("div", { className: "body" }, glass);
+  const el = h("div", { className: "phone" }, h("canvas", { className: "aura", width: 9, height: 18 }), body, h("div", { className: "tag" }, name, h("span")));
   glass.role = "button";
   glass.onclick = () => { if (!hands) toggle(d.udid); };
   glass.ondblclick = () => { if (!hands) take([d.udid]); };
   glass.onkeydown = e => { if (!hands && (e.key === " " || e.key === "Enter")) { e.preventDefault(); toggle(d.udid); } };
-  touching(glass);
+  touching(glass, d.udid);
   name.ondblclick = () => { name.contentEditable = "plaintext-only"; name.textContent = base(phone(d.udid)); name.focus(); getSelection().selectAllChildren(name); };
   name.onkeydown = e => { e.stopPropagation(); if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); name.blur(); } };
   name.onblur = () => { name.removeAttribute("contenteditable"); const text = name.textContent.trim(); text ? names[d.udid] = text : delete names[d.udid]; save("names", names); draw(); };
   return el;
+}
+// The body around the picture: bezels, notch or island or home button, and the buttons on the sides
+function build(el, d) {
+  const s = shapeOf(d), key = JSON.stringify(s);
+  if (el.built === key) return;
+  el.built = key;
+  const body = el.querySelector(".body"), glass = el.querySelector(".glass"), home = s.top === "home";
+  Object.assign(el.style, { width: mm(s.w) });
+  Object.assign(body.style, { width: mm(s.w), height: mm(s.h), borderRadius: mm(s.br) });
+  Object.assign(glass.style, { width: mm(s.sw), height: mm(s.sh), left: mm(s.x), top: mm(s.y), borderRadius: [s.r].flat().map(mm).join(" ") });
+  body.querySelectorAll(":scope > :not(.glass)").forEach(x => x.remove());
+  glass.querySelectorAll(".notch, .island").forEach(x => x.remove());
+  const press = (name, label, style) => { const b = h("button", { type: "button", className: "key", title: label, ariaLabel: label, onclick: () => together({ action: "button", button: name }, hands || [d.udid]) }); Object.assign(b.style, style); return b; };
+  if (home) {
+    const b = press("home", T.home, { left: mm((s.w - s.tw) / 2), bottom: mm(s.ty - s.tw / 2), width: mm(s.tw), height: mm(s.tw) });
+    b.className = "homekey";
+    const ear = h("i", { className: "ear" });
+    Object.assign(ear.style, { left: mm(s.w / 2 - 5), top: mm(s.y / 2 - .7), width: mm(10), height: mm(1.4) });
+    body.append(b, ear);
+  } else if (s.top !== "none") {
+    const t = h("i", { className: s.top === "notch" ? "notch" : "island" });
+    Object.assign(t.style, { width: mm(s.tw), height: mm(s.th), top: mm(s.ty), left: s.tx ? mm(s.tx) : "50%" });
+    t.style.setProperty("--r", mm(s.tr || s.th / 2));
+    glass.append(t);
+  }
+  const key1 = home ? 32 : 40, high = home ? 9 : 16;
+  body.append(press("lock", T.lock, { right: mm(-1.9), top: mm(key1), height: mm(high) }), press("volume-up", T.volumeUp, { left: mm(-1.9), top: mm(home ? 33 : 41), height: mm(home ? 9 : 10.5) }), press("volume-down", T.volumeDown, { left: mm(-1.9), top: mm(home ? 45 : 54.5), height: mm(home ? 9 : 10.5) }));
 }
 function toggle(udid) { picked.has(udid) ? picked.delete(udid) : picked.add(udid); draw(); }
 
@@ -570,26 +679,30 @@ function drawWall() {
   for (const d of state.devices) {
     let el = cards.get(d.udid);
     if (!el) { cards.set(d.udid, el = newCard(d)); $("wall").append(el); laid = ""; }
-    const s = mood(d), run = active(d.udid), last = newest(d.udid), veil = el.querySelector(".veil"), img = el.querySelector("img"), name = el.querySelector("b");
+    build(el, d);
+    const s = mood(d), run = active(d.udid), last = newest(d.udid), veil = el.querySelector(".veil"), name = el.querySelector(".tag b");
     el.dataset.s = s;
     el.classList.toggle("picked", picked.has(d.udid) && !hands);
     el.classList.toggle("off", !!hands && !hands.includes(d.udid));
     el.querySelector(".glass").ariaPressed = picked.has(d.udid);
-    if (!name.isContentEditable) name.textContent = el.querySelector(".glass").ariaLabel = title(d);
-    el.querySelector(".tag span").textContent = run ? run.question?.text || run.last?.thought || T["s_" + run.status] : !isReady(d) ? inWords(d.detail) : last?.status === "queued" ? T.s_queued
-      : last ? inWords(last.result) || T["s_" + last.status] : [d.ios !== "demo" ? "iOS " + d.ios : "", watchOnly(d) ? T.watch : "", d.location ? d.location.join(", ") : ""].filter(Boolean).join(" · ");
-    if (!isReady(d)) img.hidden = true;
-    paint(veil, [s, d.detail, img.hidden], () => !isReady(d) ? [h("p", {}, inWords(d.detail)), d.detail.includes("Developer Mode") ? devMode(d.udid) : null] : img.hidden ? h("p", {}, T.loading) : s === "asleep" ? h("p", {}, T.asleep) : []);
-    const a = run?.last?.action, spot = touchOf(a), id = spot && run.id + run.last.n;
+    if (!name.isContentEditable && name.textContent !== title(d)) name.textContent = el.querySelector(".glass").ariaLabel = title(d);
+    const note = run ? run.question?.text || run.last?.thought || T["s_" + run.status] : !isReady(d) ? inWords(d.detail) : last?.status === "queued" ? T.s_queued
+      : last ? inWords(last.result) || T["s_" + last.status] : [d.ios !== "demo" ? "iOS " + d.ios : "", watchOnly(d) ? T.watch : "", d.location ? d.location.join(", ") : ""].filter(Boolean).join(" · "), tag = el.querySelector(".tag span");
+    if (tag.textContent !== note) tag.textContent = note;
+    if (!isReady(d)) el.shown = false;
+    el.querySelector(".screen").hidden = !el.shown;
+    paint(veil, [s, d.detail, !!el.shown], () => !isReady(d) ? [h("p", {}, inWords(d.detail)), d.detail.startsWith("Turn on") ? devMode(d.udid) : null] : !el.shown ? h("p", {}, T.loading) : s === "asleep" ? h("p", {}, T.asleep) : []);
+    const spot = touchOf(run?.last?.action), id = spot && run.id + run.last.n;
     if (id && shownTouch[d.udid] !== id) {
       if (d.udid in shownTouch) show(el, spot, "ai");
       shownTouch[d.udid] = id;
     } else if (!(d.udid in shownTouch)) shownTouch[d.udid] = "";
+    viewer(el, d);
   }
   document.body.classList.toggle("choosing", picked.size > 0 && !hands);
   document.body.classList.toggle("controlling", !!hands);
   layout();
-  streams();
+  watch();
 }
 function touchOf(a) {
   if (!a) return null;
@@ -614,60 +727,86 @@ function devMode(udid) {
   return b;
 }
 
-// Pictures: about one a second for every phone, faster for the ones being controlled
-function put(udid, blob) {
-  const el = cards.get(udid);
-  if (!el) return;
-  const img = el.querySelector("img"), old = img.src;
-  img.onload = () => {
-    if (old) URL.revokeObjectURL(old);
-    const ratio = +(img.naturalWidth / img.naturalHeight).toFixed(3);
-    if (shape[udid] !== ratio) { shape[udid] = ratio; el.classList.toggle("button", ratio > .5); layout(); }
-    const pen = el.querySelector("canvas").getContext("2d", { willReadFrequently: true });
-    pen.drawImage(img, 0, 0, 9, 18);  // the light the screen throws around the phone
-    dark[udid] = pen.getImageData(0, 0, 9, 18).data.every((v, i) => i % 4 === 3 || v < 6);
-    if (img.hidden) { img.hidden = false; drawWall(); }
-  };
-  img.src = URL.createObjectURL(blob);
+// ---- Pictures of all phones arrive over one connection, each in the size it is shown at
+const panel = Math.random().toString(36).slice(2, 12);
+let lead = null, wanted = "", linked = false;
+function watch() {
+  const want = {}, sharp = Math.min(devicePixelRatio || 1, 2);
+  if (!document.hidden) for (const d of state.devices) if (isReady(d) && (!hands || hands.includes(d.udid))) {
+    const high = Math.min(Math.ceil(shapeOf(d).sh * scale * sharp / 100) * 100, 1500), run = active(d.udid);
+    want[d.udid] = [high, hands ? (d.udid === lead || hands.length === 1 ? 4 : hands.length < 4 ? 3 : 1) : run ? 2 : 1];
+  }
+  const now = JSON.stringify(want);
+  if (!linked || now === wanted) return;
+  wanted = now;
+  api("POST", `/watch/${panel}`, want).then(r => { if (!r.ok) wanted = ""; }, () => { wanted = ""; });
 }
-const picture = async (udid, path) => { const r = await fetch(`/api/devices/${udid}/${path}`).catch(() => null); if (r?.status === 200) put(udid, await r.blob()); };
-async function previews() {
+document.addEventListener("visibilitychange", watch);
+async function pictures() {
+  const text = new TextDecoder();
   for (;;) {
-    if (!document.hidden) await Promise.all(state.devices.filter(d => isReady(d) && (!hands || hands.length < 3 && hands.includes(d.udid))).map(d => picture(d.udid, "preview")));
-    await new Promise(r => setTimeout(r, 850));
+    try {
+      const reader = (await fetch(`/api/pictures/${panel}`)).body.getReader();
+      let data = new Uint8Array(0);
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const all = new Uint8Array(data.length + value.length);
+        all.set(data); all.set(value, data.length); data = all;
+        while (data.length >= 5) {
+          const size = new DataView(data.buffer, data.byteOffset).getUint32(0), id = data[4], end = 5 + id + size;
+          if (data.length < end) break;
+          if (id) arrived(text.decode(data.subarray(5, 5 + id)), data.slice(5 + id, end)); else { linked = true; wanted = ""; watch(); }
+          data = data.subarray(end);
+        }
+      }
+    } catch { /* the program is restarting */ }
+    linked = false;
+    await new Promise(r => setTimeout(r, 1000));
   }
 }
-async function closeUps(first) {  // several phones at once: the browser allows too few live streams for that
-  for (let i = first; ; i += 3) {
-    const list = hands?.length > 2 && !document.hidden ? hands.filter(u => isReady(phone(u))) : [];
-    if (list.length) await picture(list[i % list.length], "screen?long_edge=900"); else await new Promise(r => setTimeout(r, 300));
-  }
-}
-function streams() {
-  for (const [udid, el] of cards) {
-    const d = phone(udid), glass = el.querySelector(".glass"), want = !document.hidden && isReady(d) && hands?.includes(udid) && hands.length < 3;
-    let live = glass.querySelector(".live");
-    if (live && !want) { live.src = "about:blank"; live.remove(); }
-    if (want && !live) {
-      live = d.live_url && hands.length === 1 ? h("iframe", { className: "live on", src: d.live_url, title: title(d) }) : d.live_url ? null : h("img", { className: "live", alt: "", draggable: false, src: `/api/devices/${udid}/live` });
-      if (!live) continue;
-      live.onload = () => live.classList.add("on");
-      glass.querySelector(".veil").before(live);
+const waiting = {};  // a phone's newest picture while the one before is still being unpacked
+function arrived(udid, jpeg) { const idle = !(udid in waiting); waiting[udid] = jpeg; if (idle) unpack(udid); }
+async function unpack(udid) {
+  while (waiting[udid]) {
+    const jpeg = waiting[udid];
+    waiting[udid] = null;
+    const picture = await createImageBitmap(new Blob([jpeg], { type: "image/jpeg" })).catch(() => null), el = cards.get(udid);
+    if (!picture || !el) continue;
+    const screen = el.querySelector(".screen"), ratio = +(picture.width / picture.height).toFixed(3);
+    if (screen.width !== picture.width || screen.height !== picture.height) { screen.width = picture.width; screen.height = picture.height; }
+    screen.getContext("2d", { alpha: false }).drawImage(picture, 0, 0);
+    if ((!shapes[phone(udid)?.product] || shapes[phone(udid).product].open) && seen[udid] !== ratio) { seen[udid] = ratio; drawWall(); }
+    if (!el.shown || performance.now() - (el.glowed || 0) > 700) {  // the light the screen throws around the phone
+      el.glowed = performance.now();
+      const pen = el.querySelector(".aura").getContext("2d", { willReadFrequently: true });
+      pen.drawImage(picture, 0, 0, 9, 18);
+      const was = dark[udid];
+      dark[udid] = pen.getImageData(0, 0, 9, 18).data.every((v, i) => i % 4 === 3 || v < 6);
+      if (!el.shown || was !== dark[udid]) { el.shown = true; drawWall(); drawTop(); }
     }
+    picture.close();
   }
+  delete waiting[udid];
 }
-document.addEventListener("visibilitychange", streams);
+// iOS 27 brings a video viewer of its own, used while one phone is controlled
+function viewer(el, d) {
+  const want = d.live_url && hands?.length === 1 && hands[0] === d.udid && !document.hidden, old = el.querySelector("iframe");
+  if (old && !want) old.remove();
+  if (want && !old) el.querySelector(".veil").before(h("iframe", { src: d.live_url, title: title(d), allow: "clipboard-read; clipboard-write; autoplay; fullscreen" }));
+}
 
 // ---- By hand: one touch, all chosen phones
 function take(list) {
   hands = list.filter(u => isReady(phone(u)));
   if (!hands.length) { hands = null; return toast(T.noneReady); }
+  lead = hands.find(u => !watchOnly(phone(u))) || hands[0];
   if (tray) openTray(null);
   if (hands.every(u => watchOnly(phone(u)))) toast(T.onlyWatch);
   document.activeElement?.blur();
   draw();
 }
-function leave() { hands = null; for (const el of cards.values()) show(el, [0, 0], ""); draw(); }
+function leave() { hands = lead = null; for (const el of cards.values()) show(el, [0, 0], ""); draw(); }
 async function together(action, to = targets()) {
   const anywhere = ["open_app", "set_location", "reset_location"].includes(action.action) || action.button === "home";
   const able = to.filter(u => anywhere || !watchOnly(phone(u)));
@@ -678,21 +817,40 @@ async function together(action, to = targets()) {
   if (bad.length) toast(bad.slice(0, 2).map(([u, e]) => `${title(phone(u) || { udid: u })}: ${inWords(e)}`).join(" · ") + (bad.length > 2 ? ` · +${bad.length - 2}` : ""));
   return !bad.length;
 }
-function touching(glass) {
-  let from = null;
+// The finger is sent while it moves. Only the newest place waits its turn, so a slow phone never falls behind.
+const moments = [];
+let sending = false;
+async function finger(phase, [x, y]) {
+  if (phase === "move" && moments.at(-1)?.phase === "move") moments.pop();
+  moments.push({ action: "touch", phase, x, y });
+  if (sending) return;
+  sending = true;
+  while (moments.length) { const now = moments.shift(); if (hands) await together(now, hands); }
+  sending = false;
+}
+function touching(glass, udid) {
+  let down = false, last, beat;
   const at = e => { const b = glass.getBoundingClientRect(), c = v => Math.min(Math.max(v, 0), 1); return [c((e.clientX - b.x) / b.width), c((e.clientY - b.y) / b.height)]; };
-  const everywhere = (spot, how) => hands.forEach(u => { if (!watchOnly(phone(u))) show(cards.get(u), spot, how); });
-  glass.addEventListener("pointerdown", e => { if (!hands || e.button) return; e.preventDefault(); document.activeElement?.blur(); glass.setPointerCapture(e.pointerId); from = [...at(e), e.timeStamp]; everywhere(at(e), "on"); });
-  glass.addEventListener("pointermove", e => { if (hands) everywhere(at(e), from ? "on" : "near"); });
-  glass.addEventListener("pointerleave", e => { if (hands && !from) everywhere(at(e), ""); });
-  glass.addEventListener("pointercancel", () => { from = null; });
-  glass.addEventListener("pointerup", e => {
-    if (!hands || !from) return;
-    const [x1, y1, t] = from, [x2, y2] = at(e), held = (e.timeStamp - t) / 1000;
-    from = null;
-    everywhere([x2, y2], "near");
-    together(Math.hypot(x2 - x1, y2 - y1) > .02 ? { action: "swipe", x1, y1, x2, y2, seconds: Math.min(Math.max(held, .1), 3) } : { action: held > .5 ? "long_press" : "tap", x: x1, y: y1 });
+  const everywhere = how => hands.forEach(u => { if (!watchOnly(phone(u))) show(cards.get(u), last, how); });
+  const lift = () => { if (!down) return; down = false; clearInterval(beat); if (hands) { finger("up", last); everywhere("near"); } };
+  glass.addEventListener("pointerdown", e => {
+    if (!hands || e.button) return;
+    e.preventDefault(); document.activeElement?.blur(); glass.setPointerCapture(e.pointerId);
+    if (lead !== udid) { lead = udid; watch(); }
+    down = true; last = at(e); finger("down", last); everywhere("on");
+    beat = setInterval(() => finger("move", last), 1000);  // a resting finger is still there
   });
+  glass.addEventListener("pointermove", e => { if (!hands) return; last = at(e); everywhere(down ? "on" : "near"); if (down) finger("move", last); });
+  glass.addEventListener("pointerleave", e => { if (hands && !down) { last = at(e); everywhere(""); } });
+  glass.addEventListener("pointerup", lift);
+  glass.addEventListener("pointercancel", lift);
+  glass.addEventListener("wheel", e => {  // the mouse wheel scrolls the phones
+    if (!hands || down || touching.rolling) return;
+    e.preventDefault();
+    touching.rolling = true;
+    if (lead !== udid) { lead = udid; watch(); }
+    together({ action: "scroll", direction: Math.abs(e.deltaX) > Math.abs(e.deltaY) ? (e.deltaX > 0 ? "right" : "left") : e.deltaY > 0 ? "down" : "up" }, hands).finally(() => { touching.rolling = false; });
+  }, { passive: false });
 }
 // The computer's keyboard writes on the phones, one key after another.
 let line = Promise.resolve();
@@ -721,7 +879,7 @@ $("wall").addEventListener("pointerdown", e => {
     if (!moved) { moved = true; document.body.append(box); }
     Object.assign(box.style, { left: l + "px", top: t + "px", width: r - l + "px", height: b - t + "px" });
     picked.clear(); before.forEach(u => picked.add(u));
-    for (const [udid, el] of cards) { const p = el.querySelector(".glass").getBoundingClientRect(); if (p.left < r && p.right > l && p.top < b && p.bottom > t) picked.add(udid); }
+    for (const [udid, el] of cards) { const p = el.querySelector(".body").getBoundingClientRect(); if (p.left < r && p.right > l && p.top < b && p.bottom > t) picked.add(udid); }
     draw();
   };
   const up = () => { box.remove(); $("wall").removeEventListener("pointermove", move); if (!moved && picked.size) { picked.clear(); draw(); } if (tray && !moved) openTray(null); };
@@ -832,24 +990,31 @@ const TRAYS = {
     return [h("div", { className: "row" }, T.cities.map(([name, a, b]) => h("button", { type: "button", onclick: () => at(a, b) }, name))),
       h("form", { className: "row", onsubmit: e => { e.preventDefault(); const m = own.value.trim().match(/^(-?\d+(?:\.\d+)?)[,;\s]+(-?\d+(?:\.\d+)?)$/); m ? at(+m[1], +m[2]) : toast(T.badPlace); } }, h("div", { className: "grow" }, own), h("button", { className: "main" }, T.set), h("button", { type: "button", onclick: () => go({ action: "reset_location" }) }, T.real))];
   },
+  logins() {
+    const to = targets(), names = [...new Set(state.logins.filter(l => !l.phones.length || l.phones.some(u => to.includes(u))).map(l => l.name))], add = h("button", { type: "button", className: "quiet", onclick: () => openSettings("logins") }, T.addLogin);
+    const put = (login, field) => { const on = to.filter(u => state.logins.some(l => l.name === login && (!l.phones.length || l.phones.includes(u)))); together({ action: "login", login, field }, on).then(ok => ok && toast(T.typed)); };
+    return [names.length ? h("div", { className: "list" }, names.map(n => h("div", { style: "padding-left:14px" }, h("b", { className: "grow" }, n), h("button", { type: "button", onclick: () => put(n, "user") }, T.typeUser), h("button", { type: "button", onclick: () => put(n, "password") }, T.typePassword)))) : h("p", { className: "soft", style: "padding-left:14px" }, T.noLogins), h("div", {}, add)];
+  },
   ready() {
     const mine = load("tasks", []), keep = list => { save("tasks", list); openTray("ready", true); }, use = text => { $("task").value = text; openTray(null); $("task").focus(); };
     const pick = text => h("button", { type: "button", className: "grow", onclick: () => use(text) }, text);
     return [h("div", { className: "list" }, mine.map(text => h("div", {}, pick(text), h("button", { type: "button", className: "quiet", onclick: () => keep(mine.filter(t => t !== text)) }, T.remove))), T.tasks.map(text => h("div", {}, pick(text)))),
-      h("div", {}, h("button", { type: "button", className: "quiet", onclick: () => { const text = $("task").value.trim(); if (!text) return toast(T.writeFirst); keep([text, ...mine.filter(t => t !== text)]); toast(T.kept); } }, T.keep))];
+      h("p", { className: "soft small", style: "padding:0 16px" }, T.perPhone), h("div", {}, h("button", { type: "button", className: "quiet", onclick: () => { const text = $("task").value.trim(); if (!text) return toast(T.writeFirst); keep([text, ...mine.filter(t => t !== text)]); toast(T.kept); } }, T.keep))];
   },
 };
 
-// ---- A task for all of them
+// ---- A task for all of them. {a|b|c} gives each phone its own part, {telefon} or {phone} its name.
+const start = (udids, task, texts) => api("POST", "/runs", { udids, task, provider: $("provider").value, approval: $("approval").value, max_steps: 60,
+  texts: texts || Object.fromEntries(udids.map((u, i) => [u, task.replace(/\{(?:telefon|phone)\}/gi, title(phone(u))).replace(/\{([^{}]*\|[^{}]*)\}/g, (_, list) => { const parts = list.split("|"); return parts[i % parts.length].trim(); })])) });
 $("say").onsubmit = e => {
   e.preventDefault();
-  if (!state.providers.length) return openModels();
+  if (!state.providers.length) return openSettings("models");
   const task = $("task").value.trim(), to = targets(), able = to.filter(u => !watchOnly(phone(u)));
   if (!task) return $("task").focus();
   if (!able.length) return toast(T.onlyWatch);
   localStorage.provider = $("provider").value;
   attempt(async () => {
-    await api("POST", "/runs", { udids: able, task, provider: $("provider").value, approval: $("approval").value, max_steps: 60 });
+    await start(able, task);
     $("task").value = "";
     if (able.length < to.length) toast(T.skipped(to.length - able.length));
     if (!side && innerWidth > 1100) openSide(true);
@@ -866,17 +1031,18 @@ $("openside").onclick = () => openSide(!side);
 function drawSide() {
   if (!side) return;
   const runs = hands?.length === 1 ? state.runs.filter(r => r.udid === hands[0]) : state.runs, batches = [];
-  for (const r of runs.slice(0, 200)) { const b = batches.at(-1); b && b[0].task === r.task && Math.abs(b[0].created - r.created) < 3 ? b.push(r) : batches.push([r]); }
+  for (const r of runs.slice(0, 300)) { const b = batches.at(-1); b?.[0].batch === r.batch ? b.push(r) : batches.push([r]); }
   const shown = batches.slice(0, 25), box = $("side").firstElementChild;
   for (const r of shown.flat()) if (opened.has(r.id) && full[r.id]?.at !== r.step_count + r.status) { full[r.id] = { at: r.step_count + r.status, steps: full[r.id]?.steps }; api("GET", `/runs/${r.id}`).then(x => { full[r.id].steps = x.steps; drawSide(); }, () => {}); }
   paint(box, [shown.map(b => b.map(r => [r.id, r.status, r.pausing, r.step_count, r.result, titleOf(r), opened.has(r.id) && full[r.id]?.steps?.length])), hands], () => shown.length ? shown.map(batch) : h("p", { className: "soft" }, T.noRuns));
 }
 function batch(runs) {
+  const bad = runs.filter(r => ["failed", "stopped"].includes(r.status) && phone(r.udid));
   const going = runs.filter(r => !FINAL.includes(r.status)), pausing = going.length && going.every(r => r.pausing || r.status === "queued");
   const each = command => attempt(async () => { await Promise.all(going.filter(r => command === "stop" || r.status !== "queued").map(r => api("POST", `/runs/${r.id}/${command}`))); refresh(); });
-  return h("section", { className: "batch" }, h("div", {}, h("p", { className: "soft small" }, `${new Date(runs[0].created * 1000).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" })} · ${T.doneOf(runs.length - going.length, runs.length)}`), h("h2", {}, runs[0].task)),
+  return h("section", { className: "batch" }, h("div", {}, h("p", { className: "soft small" }, `${new Date(runs[0].created * 1000).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" })} · ${T.doneOf(runs.length - going.length, runs.length)}`), h("h2", {}, runs[0].template)),
     h("div", { className: "row" }, going.length ? [h("button", { onclick: () => each(pausing ? "resume" : "pause") }, pausing ? T.resume : T.pause), h("button", { className: "bad", onclick: () => each("stop") }, T.stop)]
-      : [h("button", { onclick: () => { hands = null; picked.clear(); runs.forEach(r => phone(r.udid) && picked.add(r.udid)); $("task").value = runs[0].task; $("task").focus(); draw(); } }, T.again), h("button", { onclick: () => navigator.clipboard.writeText(runs.map(r => [titleOf(r), T["s_" + r.status], inWords(r.result)].map(v => v.replace(/\s+/g, " ")).join("\t")).join("\n")).then(() => toast(T.copied)) }, T.copy)]),
+      : [bad.length && bad.length < runs.length + 1 ? h("button", { onclick: () => attempt(async () => { await start(bad.map(r => r.udid), runs[0].template, Object.fromEntries(bad.map(r => [r.udid, r.task]))); refresh(); }) }, T.retry(bad.length)) : null, h("button", { onclick: () => { hands = null; picked.clear(); runs.forEach(r => phone(r.udid) && picked.add(r.udid)); $("task").value = runs[0].template; $("task").focus(); draw(); } }, T.again), h("button", { onclick: () => navigator.clipboard.writeText(runs.map(r => [titleOf(r), T["s_" + r.status], inWords(r.result)].map(v => v.replace(/\s+/g, " ")).join("\t")).join("\n")).then(() => toast(T.copied)) }, T.copy)]),
     runs.map(r => {
       const s = h("em", {}, T["s_" + r.status]), el = h("details", { className: "res", open: opened.has(r.id) }, h("summary", {}, h("span", { className: "name" }, titleOf(r), s), h("span", { className: "small" }, inWords(r.result) || r.last?.thought || "")));
       s.dataset.s = r.status;
@@ -899,11 +1065,9 @@ async function refresh() {
 // ---- Sheets
 for (const b of all("[data-close]")) b.onclick = () => b.closest("dialog").close();
 for (const d of all("dialog")) d.onclick = e => { if (e.target === d) d.close(); };
-$("openguide").onclick = () => {
-  $("can").replaceChildren(state.devices.length ? h("table", {}, h("tr", {}, T.c.map(t => h("th", { scope: "col" }, t))), state.devices.map(d => h("tr", {}, h("td", {}, title(d), h("div", { className: "soft small" }, d.ios && d.ios !== "demo" ? "iOS " + d.ios : "")),
-    isReady(d) ? [true, true, !watchOnly(d)].map(ok => h("td", {}, ok ? T.yes : T.no)) : h("td", { colSpan: 3 }, T.notYet)))) : h("p", { className: "soft" }, T.noPhonesText));
-  $("guide").showModal();
-};
+const table = () => state.devices.length ? h("table", {}, h("tr", {}, T.c.map(t => h("th", { scope: "col" }, t))), state.devices.map(d => h("tr", {}, h("td", {}, title(d), h("div", { className: "soft small" }, d.ios && d.ios !== "demo" ? "iOS " + d.ios : "")),
+  isReady(d) ? [true, true, !watchOnly(d)].map(ok => h("td", {}, ok ? T.yes : T.no)) : h("td", { colSpan: 3 }, inWords(d.detail) || T.notYet)))) : h("p", { className: "soft" }, T.noPhonesText);
+$("openguide").onclick = () => { $("can").replaceChildren(table()); $("guide").showModal(); };
 for (const pre of all("pre")) {
   pre.textContent = pre.textContent.trim().replaceAll("PANEL", location.origin);
   const box = h("div", { className: "code" }), b = h("button", { type: "button", onclick: () => navigator.clipboard.writeText(pre.textContent).then(() => toast(T.copied)) });
@@ -912,8 +1076,38 @@ for (const pre of all("pre")) {
   box.append(pre, b);
 }
 const form = $("pform");
-function openModels() { $("models").showModal(); const first = state.providers[0]; first ? edit(first.id, first, true) : edit("claude", presets.claude, false); }
-$("openmodels").onclick = openModels;
+function openSettings(tab) {
+  for (const b of all("[data-tab]")) b.ariaSelected = b.dataset.tab === tab;
+  for (const p of all("[data-page]")) p.hidden = p.dataset.page !== tab;
+  if (tab === "models") { const first = state.providers[0]; first ? edit(first.id, first, true) : edit("claude", presets.claude, false); }
+  if (tab === "logins") editLogin(state.logins[0]);
+  if (tab === "phones") { $("autodev").checked = state.settings.auto_developer_mode; $("plugged").replaceChildren(table()); }
+  if (tab === "rules") $("rform").elements.rules.value = state.settings.rules;
+  if (!$("settings").open) $("settings").showModal();
+}
+for (const b of all("[data-tab]")) b.onclick = () => openSettings(b.dataset.tab);
+$("opensettings").onclick = () => openSettings("models");
+const saveSettings = body => attempt(async () => { await api("PUT", "/settings", body); await refresh(); toast(T.saved); });
+$("autodev").onchange = e => saveSettings({ auto_developer_mode: e.target.checked });
+$("rform").onsubmit = e => { e.preventDefault(); saveSettings({ rules: e.target.elements.rules.value }); };
+$("prepare").onclick = () => { $("settings").close(); $("task").value = T.prepareTask; $("task").focus(); };
+function editLogin(l) {
+  const f = $("lform"), known = state.devices.map(d => d.udid);
+  editing = { id: l?.id || crypto.randomUUID() };
+  f.elements.name.value = l?.name || ""; f.elements.user.value = l?.user || ""; f.elements.password.value = ""; f.elements.password.placeholder = l?.has_password ? T.hasPassword : ""; f.elements.ask.checked = l?.ask ?? true;
+  const tick = (value, text, on) => h("label", { className: "tick" }, h("input", { type: "checkbox", name: "on", value, checked: on }), text);
+  $("lphones").replaceChildren(tick("", T.everyPhone, !l?.phones.length), ...[...new Set([...known, ...(l?.phones || [])])].map(u => tick(u, phone(u) ? title(phone(u)) : u.slice(-6), !!l?.phones.includes(u))));
+  $("lphones").onchange = e => { const boxes = [...$("lphones").querySelectorAll("input")]; if (e.target.value) boxes[0].checked = !boxes.slice(1).some(b => b.checked); else if (e.target.checked) boxes.slice(1).forEach(b => { b.checked = false; }); else e.target.checked = true; };
+  $("ldelete").hidden = !l;
+  const button = (text, on, click) => { const b = h("button", { type: "button", onclick: click }, text); b.ariaPressed = on; return b; };
+  $("llist").replaceChildren(...state.logins.map(x => button(x.user ? `${x.name} · ${x.user}` : x.name, x.id === l?.id, () => editLogin(x))), button(T.newLogin, !l, () => editLogin()));
+}
+$("lform").onsubmit = e => {
+  e.preventDefault();
+  const f = e.target.elements, id = editing.id;
+  attempt(async () => { await api("PUT", `/logins/${id}`, { name: f.name.value, user: f.user.value, password: f.password.value, ask: f.ask.checked, phones: [...$("lphones").querySelectorAll("input:checked")].map(b => b.value).filter(Boolean) }); await refresh(); editLogin(state.logins.find(l => l.id === id)); toast(T.saved); });
+};
+$("ldelete").onclick = () => attempt(async () => { await api("DELETE", `/logins/${editing.id}`); await refresh(); editLogin(state.logins[0]); });
 function edit(id, p, exists) {
   editing = { id, type: p.type, exists };
   for (const key of ["name", "base_url", "model", "coords", "max_parallel"]) form.elements[key].value = p[key] ?? "";
@@ -945,9 +1139,9 @@ translate();
 $("tray").firstElementChild.inert = true;
 (async () => {
   attempt(async () => { presets = await api("GET", "/presets"); });
+  shapes = await api("GET", "/iphones").catch(() => ({}));
   await refresh();
-  previews();
-  for (let i = 0; i < 3; i++) closeUps(i);
+  pictures();
   for (;;) { await new Promise(r => setTimeout(r, 1000)); await refresh(); }
 })();
 </script>

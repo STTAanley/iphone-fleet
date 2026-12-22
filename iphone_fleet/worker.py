@@ -14,21 +14,31 @@ import time
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
-from PIL import Image
+from PIL import Image, ImageChops
 
 from .phones import NeedsAction, open_phone
 
 log = logging.getLogger("worker")
-PREVIEW_SECONDS = 1.0  # how often a watched phone is photographed for the overview grid
-WATCHED_SECONDS = 10
+BUSY_SECONDS = 2.5  # after a touch, pictures are taken back to back for this long
+MOST_LANES = 4  # more gain little and fill the cable
+SLOWEST = 2.0  # seconds between pictures of a phone on which nothing moves
 
 
 def to_jpeg(data, long_edge, quality=75):
-    img = Image.open(io.BytesIO(data))
+    img = Image.open(io.BytesIO(data)).convert("RGB")
     img.thumbnail((long_edge, long_edge))
     out = io.BytesIO()
-    img.convert("RGB").save(out, "JPEG", quality=quality)
+    img.save(out, "JPEG", quality=quality)
     return out.getvalue(), img.size
+
+
+def for_panel(data, long_edge):
+    """A quickly made JPEG, and a tiny grey copy to tell real movement from the hands of the clock icon."""
+    img = Image.open(io.BytesIO(data)).convert("RGB")
+    img.thumbnail((long_edge, long_edge), Image.Resampling.BILINEAR, reducing_gap=1.5)
+    out = io.BytesIO()
+    img.save(out, "JPEG", quality=72)
+    return out.getvalue(), img.resize((24, 48), Image.Resampling.BOX).convert("L")
 
 
 class Worker:
@@ -36,9 +46,13 @@ class Worker:
         self.udid, self.live_port = udid, live_port
         self.phone = None
         self.status, self.detail = "connecting", "Looking for the phone"
-        self.preview, self.watched = None, 0.0
         self.camera = asyncio.Lock()  # one screenshot at a time per phone
         self.finger = asyncio.Lock()  # and one gesture at a time
+        self.frame, self.frame_no, self.newer = b"", 0, asyncio.Condition()
+        self.raw, self.tiny, self.taken = b"", None, 0.0  # the picture on show, and when it was taken
+        self.edge, self.lanes, self.viewers = 700, 1, 0
+        self.asking = 0  # screenshots the agent is waiting for, which go before the panel's
+        self.busy_until, self.pause, self.hurry = 0.0, 0.0, asyncio.Event()
 
     def state(self):
         p = self.phone
@@ -49,10 +63,11 @@ class Worker:
                 "ios": p.ios,
                 "name": p.name,
                 "model": p.model,
+                "product": p.product,
                 "live_url": p.live_url,
                 "location": p.location,
             }
-        known = {"ios": p.ios, "name": p.name, "model": p.model} if p else {}
+        known = {"ios": p.ios, "name": p.name, "model": p.model, "product": p.product} if p else {}
         return {"status": self.status, "detail": self.detail, "live_url": None, **known}
 
     async def keep_connected(self):
@@ -75,18 +90,78 @@ class Worker:
         return self.phone
 
     async def shoot(self, long_edge):
-        async with self.camera:
-            data = await asyncio.wait_for(self.ready().image(), 20)
-        return await asyncio.to_thread(to_jpeg, data, long_edge)
+        self.asking += 1
+        taken = time.monotonic()
+        try:
+            async with self.camera:
+                data = await asyncio.wait_for(self.ready().image(), 20)
+        finally:
+            self.asking -= 1
+        picture = await asyncio.to_thread(to_jpeg, data, long_edge)
+        if self.viewers:
+            await self.show(data, taken)
+        return picture
 
-    async def keep_preview(self):
+    async def show(self, data, taken):
+        """Offer a picture to the panel. Returns whether something moved."""
+        if taken < self.taken or data == self.raw:
+            return False
+        self.taken, edge = taken, self.edge
+        frame, tiny = await asyncio.to_thread(for_panel, data, edge)
+        if taken < self.taken:  # a picture taken later was ready sooner
+            return True
+        moved = self.tiny is None or sum(ImageChops.difference(tiny, self.tiny).histogram()[10:]) > 6
+        self.raw, self.tiny = (data if edge == self.edge else b""), tiny
+        self.frame, self.frame_no = frame, self.frame_no + 1
+        async with self.newer:
+            self.newer.notify_all()
+        return moved
+
+    def touched(self):
+        self.busy_until, self.pause = time.monotonic() + BUSY_SECONDS, 0.0
+        self.hurry.set()
+
+    async def keep_pictures(self, lane):
+        """Photograph a watched phone: at full speed while something moves, rarely while nothing does.
+
+        An iPhone packs each picture on one core, up to half a second for a colourful screen, but it does
+        that for several connections at the same time. So every lane has its own, and lanes above the
+        first only run while something moves."""
         while True:
-            if time.monotonic() - self.watched < WATCHED_SECONDS and self.state()["status"] == "ready":
-                try:
-                    self.preview = (await self.shoot(700))[0]
-                except Exception as e:
-                    log.warning("preview failed: %r", e)
-            await asyncio.sleep(PREVIEW_SECONDS)
+            phone = self.phone
+            if not self.viewers or self.state()["status"] != "ready" or lane >= max(1, min(self.lanes, phone.cameras)):
+                await asyncio.sleep(0.15)
+                continue
+            if lane and self.pause:
+                await self.wait(1)
+                await asyncio.sleep(0.09 * lane)  # spread the lanes over the time one picture takes
+                continue
+            try:
+                if phone.streams:
+                    async for data in phone.frames():
+                        await self.show(data, time.monotonic())
+                        if not self.viewers:
+                            break
+                    continue
+                if self.asking and not lane:
+                    await asyncio.sleep(0.05)
+                    continue
+                taken = time.monotonic()
+                data = await asyncio.wait_for(phone.image(lane), 20)
+                if await self.show(data, taken) or time.monotonic() < self.busy_until:
+                    self.pause = 0.0
+                elif not lane:
+                    self.pause = min(SLOWEST, max(0.1, self.pause * 1.4))
+            except Exception as e:
+                log.warning("picture failed: %r", e)
+                await asyncio.sleep(1)
+            if not lane and self.pause:
+                await self.wait(self.pause)
+
+    async def wait(self, seconds):
+        self.hurry.clear()
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(self.hurry.wait(), seconds)
 
 
 def build_app(worker, token):
@@ -102,12 +177,29 @@ def build_app(worker, token):
     async def state():
         return worker.state()
 
-    @app.get("/preview")
-    async def preview():
-        worker.watched = time.monotonic()
-        if worker.preview is None or worker.state()["status"] != "ready":
-            return Response(status_code=204)
-        return Response(worker.preview, media_type="image/jpeg")
+    @app.post("/look/{pixels}/{lanes}")
+    async def look(pixels: int, lanes: int):
+        """The size the panel shows this phone at, and how many pictures may be taken at the same time."""
+        worker.edge, worker.lanes, worker.raw, worker.pause = min(max(pixels, 200), 2400), lanes, b"", 0.0
+        worker.hurry.set()
+
+    @app.get("/pictures")
+    async def pictures():
+        """Every new picture, each after its length in four bytes. Slow readers skip pictures."""
+
+        async def parts():
+            worker.viewers += 1
+            seen = -1
+            try:
+                while True:
+                    async with worker.newer:
+                        await worker.newer.wait_for(lambda: worker.frame_no != seen and worker.frame)
+                    seen, frame = worker.frame_no, worker.frame
+                    yield len(frame).to_bytes(4, "big") + frame
+            finally:
+                worker.viewers -= 1
+
+        return StreamingResponse(parts(), media_type="application/octet-stream")
 
     @app.get("/screen")
     async def screen(long_edge: int = 1280):
@@ -133,26 +225,15 @@ def build_app(worker, token):
         phone = worker.ready()
         try:
             async with worker.finger:
+                worker.touched()
                 await asyncio.wait_for(phone.act(action), 30)
+                worker.touched()
         except ValueError as e:
             raise HTTPException(400, str(e)) from None
         except Exception as e:
             log.exception("action failed")
             raise HTTPException(502, f"{type(e).__name__}: {e}"[:300]) from None
         return {"ok": True}
-
-    @app.get("/live")
-    async def live():
-        phone = worker.ready()
-
-        async def parts():
-            async for frame in phone.frames():
-                if not frame.startswith(b"\xff\xd8"):  # a full size PNG is several MB
-                    frame, _ = await asyncio.to_thread(to_jpeg, frame, 1300)
-                head = b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n" % len(frame)
-                yield head + frame + b"\r\n"
-
-        return StreamingResponse(parts(), media_type="multipart/x-mixed-replace; boundary=frame")
 
     return app
 
@@ -171,7 +252,8 @@ async def serve(udid, port, live_port, token):
             loop.call_soon_threadsafe(setattr, server, "should_exit", True)
 
     threading.Thread(target=watch_hub, daemon=True).start()
-    tasks = [asyncio.create_task(worker.keep_connected()), asyncio.create_task(worker.keep_preview())]
+    tasks = [asyncio.create_task(worker.keep_connected())]
+    tasks += [asyncio.create_task(worker.keep_pictures(lane)) for lane in range(MOST_LANES)]
     server.config.timeout_graceful_shutdown = 2
     await server.serve()
     for task in tasks:

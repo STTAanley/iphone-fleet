@@ -22,11 +22,14 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 
 from . import agent, llm
 from .phones import enable_developer_mode
+from .vault import seal, unseal
 
 log = logging.getLogger("hub")
 HOME = Path(os.environ.get("IPHONE_FLEET_HOME", Path.home() / ".iphone-fleet"))
 WEB = Path(__file__).parent / "web"
 MAX_RUNS_KEPT = 300
+SETTINGS = {"auto_developer_mode": False, "rules": ""}  # and their defaults
+RESTARTING = "Turning on Developer Mode, the phone restarts"
 
 
 def free_port():
@@ -38,13 +41,16 @@ def free_port():
 class Device:
     """A phone, reached through its worker process."""
 
-    def __init__(self, udid, http):
-        self.udid, self.http = udid, http
+    def __init__(self, udid, http, logins):
+        self.udid, self.http, self.all_logins = udid, http, logins
         self.token = secrets.token_hex(16)
         self.port, self.live_port = free_port(), free_port()
         self.state = {"status": "connecting", "detail": "Starting"}
         self.busy = asyncio.Lock()  # one task at a time, the others queue here
+        self.switching, self.switch_after = False, 0.0  # Developer Mode is being turned on; when to try next
         self.process = None
+        self.frame, self.frame_no = b"", 0
+        self.wanted, self.following = (0, 0), None  # (size, lanes) the panels want, and the task that fetches it
 
     def start(self):
         (HOME / "logs").mkdir(parents=True, exist_ok=True)
@@ -93,6 +99,8 @@ class Device:
             return
         try:
             self.state = (await self.call("GET", "/state", timeout=5)).json()
+            if self.switching:
+                self.state |= {"status": "connecting", "detail": RESTARTING}
         except HTTPException:
             pass  # still starting
 
@@ -103,13 +111,60 @@ class Device:
                 raise RuntimeError(f"the phone is not ready: {self.state.get('detail')}")
             await asyncio.sleep(0.5)
 
+    def look(self, wanted, announce):
+        """Follow this phone's picture as (size, lanes), or stop with size 0."""
+        if wanted == self.wanted:
+            return
+        self.wanted = wanted
+        if wanted[0] and self.following:
+            asyncio.get_running_loop().create_task(self.adjust())
+        elif wanted[0]:
+            self.following = asyncio.create_task(self.follow(announce))
+        elif self.following:
+            self.following.cancel()
+            self.following = None
+
+    async def adjust(self):
+        with contextlib.suppress(HTTPException):
+            await self.call("POST", "/look/{}/{}".format(*self.wanted))
+
+    async def follow(self, announce):
+        while True:
+            try:
+                await self.adjust()
+                url, headers = f"http://127.0.0.1:{self.port}/pictures", {"x-fleet-token": self.token}
+                async with self.http.stream("GET", url, headers=headers, timeout=None) as r:
+                    data = b""
+                    async for chunk in r.aiter_raw():
+                        data += chunk
+                        while len(data) >= 4 and len(data) >= 4 + (size := int.from_bytes(data[:4], "big")):
+                            self.frame, data = data[4 : 4 + size], data[4 + size :]
+                            self.frame_no += 1
+                            announce()
+            except httpx.HTTPError:
+                pass  # the worker is starting or restarting
+            await asyncio.sleep(0.5)
+
     # What agent.execute needs
     async def screen(self, long_edge=1280):
         r = await self.call("GET", "/screen", params={"long_edge": long_edge})
         return r.content, (int(r.headers["x-width"]), int(r.headers["x-height"]))
 
     async def act(self, action):
+        if action.get("action") == "login":  # the password is filled in here, so no AI and no log ever has it
+            wanted, field = str(action.get("login")), action.get("field")
+            login = next((x for x in self.logins() if x["name"].lower() == wanted.lower()), None)
+            if not login or field not in ("user", "password"):
+                raise ValueError(f"no login {wanted!r} for this phone, or field is not user or password")
+            action = {"action": "type", "text": unseal(login[field]), "secret": field == "password"}
+            if not action["text"]:
+                raise ValueError(f"the login {wanted!r} has no {field}")
         await self.call("POST", "/act", json=action)
+
+    def logins(self):
+        """The logins meant for this phone, its own before the ones for every phone."""
+        mine = [x for x in self.all_logins.values() if not x["phones"] or self.udid in x["phones"]]
+        return sorted(mine, key=lambda x: not x["phones"])
 
     async def apps(self):
         return (await self.call("GET", "/apps")).json()
@@ -125,17 +180,22 @@ class Hub:
     def __init__(self, demo=0):
         self.demo = [f"demo-{i + 1:02}" for i in range(demo)]
         self.devices, self.runs, self.limits = {}, {}, {}
+        self.panels = {}  # open panels: id -> {"wants": {udid: (size, lanes)}, "news": Event}
         self.usb_error = None
         self.http = httpx.AsyncClient(timeout=45, limits=httpx.Limits(max_connections=None))
         self.config_file = HOME / "config.json"
-        self.providers = {}
-        if self.config_file.exists():
-            self.providers = json.loads(self.config_file.read_text(encoding="utf-8"))["providers"]
+        saved = json.loads(self.config_file.read_text(encoding="utf-8")) if self.config_file.exists() else {}
+        self.providers, self.logins = saved.get("providers", {}), saved.get("logins", {})
+        self.settings = SETTINGS | saved.get("settings", {})
 
     def save(self):
         HOME.mkdir(parents=True, exist_ok=True)
         temp = self.config_file.with_suffix(".tmp")
-        temp.write_text(json.dumps({"providers": self.providers}, indent=2), encoding="utf-8")
+        for p in self.providers.values():
+            p["api_key"] = seal(p.get("api_key", ""))
+        config = {"providers": self.providers, "logins": self.logins, "settings": self.settings}
+        temp.touch(mode=0o600)
+        temp.write_text(json.dumps(config, indent=2), encoding="utf-8")
         temp.replace(self.config_file)
 
     async def connected(self):
@@ -159,18 +219,48 @@ class Hub:
                 for udid in present:
                     missing.pop(udid, None)
                     if udid not in self.devices:
-                        device = Device(udid, self.http)
+                        device = Device(udid, self.http, self.logins)
                         device.start()
                         self.devices[udid] = device
                 for udid in set(self.devices) - set(present):
                     missing[udid] = missing.get(udid, 0) + 1
-                    if missing[udid] >= 5:  # a phone drops off for a moment when it is unlocked or restarted
+                    # a phone drops off for a moment when it is unlocked, and longer when we restart it
+                    if missing[udid] >= 5 and not self.devices[udid].switching:
                         del missing[udid]
                         threading.Thread(target=self.devices.pop(udid).stop).start()
+                self.look()
                 await asyncio.gather(*(d.refresh() for d in self.devices.values()))
+                if self.settings["auto_developer_mode"]:
+                    for device in self.devices.values():
+                        off = device.state["status"] == "needs_action" and "Developer Mode" in device.state["detail"]
+                        if off and not device.switching and time.monotonic() > device.switch_after:
+                            device.switching = True
+                            task = asyncio.create_task(self.developer_mode(device))
+                            task.add_done_callback(lambda t: t.cancelled() or t.exception())  # logged already
             except Exception:
                 log.exception("watch")
             await asyncio.sleep(1)
+
+    async def developer_mode(self, device):
+        """Turn it on from here, because the phone's own process ends when the phone restarts."""
+        device.switching, device.switch_after = True, time.monotonic() + 600
+        try:
+            await enable_developer_mode(device.udid)
+        except Exception as e:
+            log.warning("developer mode of %s: %r", device.udid, e)
+            raise
+        finally:
+            device.switching = False
+
+    def look(self):
+        """Fetch each phone's picture as large and as fast as any open panel wants it."""
+        for udid, device in self.devices.items():
+            wants = [p["wants"].get(udid, (0, 0)) for p in self.panels.values()] or [(0, 0)]
+            device.look((max(size for size, _ in wants), max(lanes for _, lanes in wants)), self.announce)
+
+    def announce(self):
+        for panel in self.panels.values():
+            panel["news"].set()
 
     def device(self, udid):
         if udid not in self.devices:
@@ -187,9 +277,10 @@ class Hub:
             raise HTTPException(400, "add an AI provider first")
         return with_key({"id": provider_id, **self.providers[provider_id]})
 
-    def start_run(self, udid, task, provider_id, max_steps, approval):
+    def start_run(self, udid, task, provider_id, max_steps, approval, batch="", template=""):
         device, provider = self.device(udid), self.provider(provider_id)
         run = agent.Run(udid, phone_label(device.state) or udid, task, provider, max_steps, approval)
+        run.batch, run.template = batch or run.id, template or task
         for old in [r for r in self.runs.values() if r.status in agent.FINAL][: max(0, len(self.runs) - MAX_RUNS_KEPT)]:
             del self.runs[old.id]
         self.runs[run.id] = run
@@ -202,6 +293,7 @@ class Hub:
         try:
             async with device.busy:
                 run.status = "running"
+                run.rules, run.logins = self.settings["rules"], device.logins()
                 await device.wait_ready()
                 run.status = "done" if await agent.execute(run, device, limit) else "failed"
         except asyncio.CancelledError:
@@ -225,9 +317,13 @@ class Hub:
             t.join()
 
 
+def shown(run):
+    return {**run.view(steps=False), "batch": run.batch, "template": run.template}
+
+
 def with_key(provider):
     """Resolve an api_key written as env:NAME."""
-    key = provider.get("api_key", "")
+    key = unseal(provider.get("api_key", ""))
     if key.startswith("env:"):
         key = os.environ.get(key[4:], "")
     return {**provider, "api_key": key}
@@ -277,6 +373,10 @@ def build_app(hub, port):
     async def index():
         return FileResponse(WEB / "index.html")
 
+    @app.get("/api/iphones")
+    async def iphones():
+        return FileResponse(WEB / "iphones.json")
+
     @app.get("/api/state")
     async def state():
         devices = [{"udid": d.udid, **d.state} for d in hub.devices.values()]
@@ -286,42 +386,58 @@ def build_app(hub, port):
         ]
         return {
             "devices": sorted(devices, key=lambda d: (d.get("name") or "~", d["udid"])),
-            "runs": [r.view(steps=False) for r in reversed(hub.runs.values())],
+            "runs": [shown(r) for r in reversed(hub.runs.values())],
             "providers": providers,
+            "logins": [
+                {"id": i, **{k: v for k, v in x.items() if k != "password"}, "has_password": bool(x["password"])}
+                for i, x in hub.logins.items()
+            ],
+            "settings": hub.settings,
             "usb_error": hub.usb_error,
         }
 
-    @app.get("/api/devices/{udid}/preview")
-    async def preview(udid: str):
-        r = await hub.device(udid).call("GET", "/preview")
-        return Response(r.content, r.status_code, media_type=r.headers.get("content-type"))
+    @app.post("/api/watch/{panel}")
+    async def watch(panel: str, request: Request):
+        """What a panel shows: {udid: [height in pixels, pictures at the same time]}."""
+        wants = {
+            str(u): (min(max(int(h), 0), 2400), min(max(int(n), 1), 4)) for u, (h, n) in (await request.json()).items()
+        }
+        if panel in hub.panels:
+            hub.panels[panel]["wants"] = wants
+            hub.look()
+        return {"ok": panel in hub.panels}
+
+    @app.get("/api/pictures/{panel}")
+    async def pictures(panel: str):
+        """All phones' new pictures over one connection, because browsers allow only six.
+        Each is: 4 bytes length of the JPEG, 1 byte length of the udid, udid, JPEG."""
+
+        async def parts():
+            me = hub.panels[panel] = {"wants": {}, "news": asyncio.Event()}
+            sent = {}
+            try:
+                yield bytes(5)  # tells the panel that it can now say what it wants
+                while True:
+                    await me["news"].wait()
+                    me["news"].clear()
+                    for udid in list(me["wants"]):
+                        device = hub.devices.get(udid)
+                        if device and device.frame and sent.get(udid) != (device, device.frame_no):
+                            sent[udid] = device, device.frame_no
+                            yield (
+                                len(device.frame).to_bytes(4, "big") + bytes([len(udid)]) + udid.encode() + device.frame
+                            )
+            finally:
+                if hub.panels.get(panel) is me:
+                    del hub.panels[panel]
+                hub.look()
+
+        return StreamingResponse(parts(), media_type="application/octet-stream")
 
     @app.get("/api/devices/{udid}/screen")
     async def screen(udid: str, long_edge: int = 1280):
         jpeg, (w, h) = await hub.device(udid).screen(long_edge)
         return Response(jpeg, media_type="image/jpeg", headers={"x-width": str(w), "x-height": str(h)})
-
-    @app.get("/api/devices/{udid}/live")
-    async def live(udid: str):
-        device = hub.device(udid)
-        request = hub.http.build_request(
-            "GET", f"http://127.0.0.1:{device.port}/live", headers={"x-fleet-token": device.token}, timeout=None
-        )
-        try:
-            r = await hub.http.send(request, stream=True)
-        except httpx.HTTPError:
-            raise HTTPException(503, "the phone's process does not answer") from None
-
-        async def body():
-            try:
-                async for chunk in r.aiter_raw():
-                    yield chunk
-            except httpx.HTTPError:
-                pass  # the phone went away
-            finally:
-                await r.aclose()
-
-        return StreamingResponse(body(), r.status_code, media_type=r.headers.get("content-type"))
 
     @app.get("/api/devices/{udid}/apps")
     async def apps(udid: str):
@@ -329,14 +445,11 @@ def build_app(hub, port):
 
     @app.post("/api/devices/{udid}/developer-mode")
     async def developer_mode(udid: str):
-        # Done here because the phone's own process ends when the phone restarts
-        hub.device(udid)
         try:
-            await enable_developer_mode(udid)
-        except ValueError:
+            await hub.developer_mode(hub.device(udid))
+        except (ValueError, HTTPException):
             raise
         except Exception as e:
-            log.exception("developer mode")
             raise HTTPException(502, f"{type(e).__name__}: {e}"[:300]) from None
         return {"ok": True}
 
@@ -382,7 +495,11 @@ def build_app(hub, port):
         hub.provider(provider)
         for udid in udids:  # check them all before starting any
             hub.device(udid)
-        return [hub.start_run(u, task, provider, steps, approval).view(steps=False) for u in dict.fromkeys(udids)]
+        texts, batch = body.get("texts") or {}, secrets.token_hex(6)  # texts: what differs per phone
+        return [
+            shown(hub.start_run(u, str(texts.get(u) or task), provider, steps, approval, batch, task))
+            for u in dict.fromkeys(udids)
+        ]
 
     @app.get("/api/runs/{run_id}")
     async def one_run(run_id: str):
@@ -426,6 +543,40 @@ def build_app(hub, port):
         if not re.fullmatch(r"[a-z0-9-]{1,40}", provider_id):
             raise HTTPException(400, "bad provider id")
         hub.providers[provider_id] = check_provider(await request.json(), hub.providers.get(provider_id))
+        hub.save()
+        return {"ok": True}
+
+    @app.put("/api/settings")
+    async def save_settings(request: Request):
+        body = await request.json()
+        for key, default in SETTINGS.items():
+            if key in body:
+                if type(body[key]) is not type(default):
+                    raise HTTPException(400, f"{key} has the wrong type")
+                hub.settings[key] = body[key]
+        hub.save()
+        return hub.settings
+
+    @app.put("/api/logins/{login_id}")
+    async def save_login(login_id: str, request: Request):
+        """name, user, password (empty keeps the saved one), phones (none means all), ask (before each use)."""
+        body, old = await request.json(), hub.logins.get(login_id)
+        name, phones = str(body.get("name") or "").strip(), body.get("phones") or []
+        if not re.fullmatch(r"[a-z0-9-]{1,40}", login_id) or not name or not isinstance(phones, list):
+            raise HTTPException(400, "a login needs a name")
+        hub.logins[login_id] = {
+            "name": name[:80],
+            "user": str(body.get("user") or "").strip(),
+            "password": seal(str(body.get("password") or "")) or (old or {}).get("password", ""),
+            "phones": [str(u) for u in phones],
+            "ask": body.get("ask") is not False,
+        }
+        hub.save()
+        return {"ok": True}
+
+    @app.delete("/api/logins/{login_id}")
+    async def delete_login(login_id: str):
+        hub.logins.pop(login_id, None)
         hub.save()
         return {"ok": True}
 

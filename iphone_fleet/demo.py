@@ -2,6 +2,8 @@
 
 import asyncio
 import io
+import json
+from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
@@ -31,11 +33,18 @@ class DemoPhone(Phone):
     def __init__(self, udid, live_port):
         super().__init__(udid, live_port)
         self.ios, self.name = "demo", udid.replace("demo-", "Demo ")
+        # The drawn screens have the shape of an iPhone 12 or newer, so the demo shows such models
+        shapes = json.loads((Path(__file__).parent / "web" / "iphones.json").read_text(encoding="utf-8"))
+        kinds = [k for k, s in shapes.items() if s["top"] in ("notch", "island") and "open" not in s]
+        self.product = kinds[int(udid.split("-")[1]) * 5 % len(kinds)]
+        self.model = shapes[self.product]["name"]
         self.app = None
         self.notes, self.sent = [], []
         self.draft = ""
         self.focused = False
         self.wifi = True
+        self.drawn = None, b""
+        self.cameras = 4
         top, bottom = WALLPAPERS[int(udid.split("-")[1]) % len(WALLPAPERS)]
         shade = Image.radial_gradient("L").resize((W * 2, H + 300)).crop((W // 2, 300, W // 2 + W, H + 300))
         self.wallpaper = ImageOps.colorize(shade, top, bottom)
@@ -74,7 +83,14 @@ class DemoPhone(Phone):
             (self.notes if self.app == "Notes" else self.sent).append(self.draft)
         self.draft, self.focused = "", False
 
-    async def image(self):
+    async def image(self, camera=0):
+        await asyncio.sleep(0.1)  # a real phone needs at least this long
+        looks = (self.app, self.draft, self.focused, self.wifi, len(self.notes), len(self.sent))
+        if looks != self.drawn[0]:
+            self.drawn = looks, await asyncio.to_thread(self._draw)
+        return self.drawn[1]
+
+    def _draw(self):
         img = self.wallpaper.copy() if self.app is None else Image.new("RGB", (W, H), "#f2f2f7")
         d = ImageDraw.Draw(img)
         d.text((20, 14), "9:41", fill="white" if self.app is None else "black", font=_font(16))
