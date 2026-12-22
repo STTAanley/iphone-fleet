@@ -45,6 +45,8 @@ def main(port):
         {"action":"key","key":"enter"} (or backspace)
         {"action":"button","button":"home"} (or lock, volume-up, volume-down)
         {"action":"open_app","app":"Settings"}
+        {"action":"set_location","latitude":52.2297,"longitude":21.0122} simulates the GPS position
+        {"action":"reset_location"} returns to the real position
         """
         call("POST", f"/api/devices/{udid}/act", json=action)
         return "ok"

@@ -148,7 +148,7 @@ class Hub:
         missing = {}
         while True:
             try:
-                present = self.demo + await self.connected()
+                present = self.demo or await self.connected()  # a demo never touches a real phone
                 for udid in present:
                     missing.pop(udid, None)
                     if udid not in self.devices:

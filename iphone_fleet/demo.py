@@ -85,6 +85,9 @@ class DemoPhone(Phone):
         img.save(out, "PNG")
         return out.getvalue()
 
+    async def simulate_location(self, place):
+        pass
+
     async def apps(self):
         return {name: f"demo.{name.lower()}" for name in APPS}
 

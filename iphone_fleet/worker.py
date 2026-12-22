@@ -43,7 +43,14 @@ class Worker:
     def state(self):
         p = self.phone
         if p and self.status == "connecting":
-            return {"status": p.status, "detail": p.detail, "ios": p.ios, "name": p.name, "live_url": p.live_url}
+            return {
+                "status": p.status,
+                "detail": p.detail,
+                "ios": p.ios,
+                "name": p.name,
+                "live_url": p.live_url,
+                "location": p.location,
+            }
         known = {"ios": p.ios, "name": p.name} if p else {}
         return {"status": self.status, "detail": self.detail, "live_url": None, **known}
 
@@ -130,8 +137,9 @@ def build_app(worker, token):
 
         async def parts():
             async for frame in phone.frames():
-                kind = b"png" if frame.startswith(b"\x89PNG") else b"jpeg"
-                head = b"--frame\r\nContent-Type: image/%s\r\nContent-Length: %d\r\n\r\n" % (kind, len(frame))
+                if not frame.startswith(b"\xff\xd8"):  # a full size PNG is several MB
+                    frame, _ = await asyncio.to_thread(to_jpeg, frame, 1300)
+                head = b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n" % len(frame)
                 yield head + frame + b"\r\n"
 
         return StreamingResponse(parts(), media_type="multipart/x-mixed-replace; boundary=frame")

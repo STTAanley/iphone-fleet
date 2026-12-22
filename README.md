@@ -11,13 +11,14 @@ Gemini, any OpenAI-compatible service, and local models through Ollama or LM Stu
   AI's reason for it.
 - **Stay in charge.** Pause, stop one phone or stop them all. Touch the live picture to take over. By default the AI
   asks you before steps it considers risky, such as sending, buying or deleting.
+- **Location.** Set a simulated GPS position on the selected phones, and return to the real one.
 - **Any model.** Different tasks can use different providers. The *Test* button checks whether a model can really see a
   screen and hit a button, which many small models cannot.
 - **Also for Claude Code and other MCP clients**, which can use the phones directly.
 
-> **Status: early.** The panel, the agent, the providers' interface and 20 phones at once are tested with simulated
-> phones. The two parts that talk to real iPhones are written against the documentation and source code of the tools
-> below and **have not been confirmed on a real device yet**. Reports are welcome.
+> **Status: early.** Confirmed on a real iPhone 11 with iOS 17.6.1: the live picture, touch, typing, opening apps,
+> simulated location, and an AI carrying out tasks in Settings and Safari. 20 phones at once are tested with simulated
+> phones only. **iOS 18 and newer, and iOS 15 and 16, have not been confirmed on a real device yet.** Reports are welcome.
 
 ## Start
 
@@ -40,7 +41,10 @@ The panel opens at http://127.0.0.1:8787. To look around without a phone, run `i
 | iOS | How it is controlled | Installed on the phone |
 | --- | --- | --- |
 | 27 and newer | Apple's own screen mirroring channel | nothing |
-| 15 to 26 | WebDriverAgent | [a helper app, once](docs/webdriveragent.md) |
+| 17 to 26 | Apple's developer services | nothing |
+| 15 and 16 | WebDriverAgent | [a helper app, once](docs/webdriveragent.md) |
+
+On iOS 17 to 26 the live picture is a few frames per second. iOS 27 streams video.
 
 For many phones use powered USB hubs. If phones stop appearing after a dozen or so, connect the next hub to another USB
 controller. Each phone takes about 100 MB of memory on the computer.
@@ -86,7 +90,7 @@ decides what to touch, so the panel's approvals do not apply to it.
 ## How it works
 
 `hub.py` runs the panel and the agents, and starts one `worker.py` process per phone, so a phone that fails does not
-affect the others. `phones.py` has the two ways of reaching a phone, `agent.py` the loop of look, decide and act, and
+affect the others. `phones.py` has the three ways of reaching a phone, `agent.py` the loop of look, decide and act, and
 `llm.py` the providers.
 
 ```

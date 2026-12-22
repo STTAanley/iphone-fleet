@@ -12,13 +12,15 @@ ChatGPT, Claude, Gemini, każdą usługą zgodną z OpenAI oraz z modelami lokal
 - **Ty decydujesz.** Możesz wstrzymać zadanie, zatrzymać jeden telefon albo wszystkie. Klikając w obraz na żywo,
   przejmujesz sterowanie. Domyślnie AI pyta o zgodę przed krokami, które uzna za ryzykowne, np. wysłaniem, zakupem
   lub usunięciem.
+- **Lokalizacja.** Na zaznaczonych telefonach ustawisz symulowaną pozycję GPS i wrócisz do prawdziwej.
 - **Dowolny model.** Różne zadania mogą używać różnych dostawców. Przycisk *Sprawdź* pokazuje, czy model naprawdę widzi
   ekran i trafia w przycisk, bo wiele małych modeli tego nie potrafi.
 - **Także dla Claude Code i innych klientów MCP**, które mogą same obsługiwać telefony.
 
-> **Stan: wczesna wersja.** Panel, agent, obsługa dostawców i 20 telefonów naraz są sprawdzone na telefonach
-> symulowanych. Dwie części, które rozmawiają z prawdziwym iPhone'em, powstały na podstawie dokumentacji i kodu
-> narzędzi wymienionych niżej i **nie zostały jeszcze potwierdzone na prawdziwym urządzeniu**.
+> **Stan: wczesna wersja.** Potwierdzone na prawdziwym iPhonie 11 z iOS 17.6.1: obraz na żywo, dotyk, pisanie,
+> otwieranie aplikacji, symulowana lokalizacja oraz zadania wykonane przez AI w Ustawieniach i Safari. 20 telefonów
+> naraz sprawdzono tylko na telefonach symulowanych. **iOS 18 i nowsze oraz iOS 15 i 16 nie zostały jeszcze potwierdzone
+> na prawdziwym urządzeniu.**
 
 ## Start
 
@@ -41,7 +43,10 @@ Panel otworzy się pod adresem http://127.0.0.1:8787. Żeby go obejrzeć bez tel
 | iOS | Sposób sterowania | Co trzeba zainstalować na telefonie |
 | --- | --- | --- |
 | 27 i nowsze | kanał Apple do udostępniania ekranu | nic |
-| 15 do 26 | WebDriverAgent | [aplikację pomocniczą, jednorazowo](docs/webdriveragent.md) |
+| 17 do 26 | usługi deweloperskie Apple | nic |
+| 15 i 16 | WebDriverAgent | [aplikację pomocniczą, jednorazowo](docs/webdriveragent.md) |
+
+Na iOS 17 do 26 obraz na żywo ma kilka klatek na sekundę. iOS 27 przesyła wideo.
 
 Przy wielu telefonach użyj hubów USB z własnym zasilaniem. Jeśli po kilkunastu kolejne się nie pojawiają, podłącz
 następny hub do innego kontrolera USB. Każdy telefon zajmuje na komputerze około 100 MB pamięci.

@@ -130,6 +130,12 @@ li code { font-size: 12.5px; color: var(--soft); font-family: "Cascadia Mono", C
         <button type="button" id="all"></button>
       </div>
     </form>
+    <form id="gps" class="box">
+      <h2 data-t="gps"></h2>
+      <input id="place" data-label="gps" placeholder="52.2297, 21.0122" autocomplete="off" required>
+      <p class="soft" data-t="gpsHint"></p>
+      <div class="row"><button class="grow" data-t="gpsSet"></button><button type="button" id="gpsreset" data-t="gpsReset"></button></div>
+    </form>
     <div class="box"><h2 data-t="tasks"></h2><div id="runs" style="display:grid;gap:10px"></div></div>
   </aside>
 </main>
@@ -183,6 +189,7 @@ li code { font-size: 12.5px; color: var(--soft); font-family: "Cascadia Mono", C
 
 <script>
 const EN = {
+  gps: "Location", gpsHint: "Latitude and longitude for the selected phones. In Google Maps, right-click a place to copy them.", gpsSet: "Set", gpsReset: "Real location", gpsBad: "Write latitude and longitude, for example 52.2297, 21.0122.", gpsDone: n => `Done on ${n} ${n === 1 ? "phone" : "phones"}`,
   size: "Preview size", stopAll: "Stop everything", providers: "AI providers", newTask: "New task", taskHint: "What should happen on the phones? For example: open Settings and tell me the iOS version.",
   provider: "AI provider", approval: "Ask me first", apRisky: "before risky steps", apEvery: "before every step", apNever: "never", maxSteps: "Max steps",
   tasks: "Tasks", home: "Home", lock: "Lock", close: "Close", typeHint: "Type into the phone", send: "Type", addProvider: "Add a provider", name: "Name", address: "Address (OpenAI-compatible)",
@@ -200,6 +207,7 @@ const EN = {
   h_ollama: "Free and private. The model must be able to see images, for example qwen3-vl.", other: "PL",
 };
 const PL = {
+  gps: "Lokalizacja", gpsHint: "Szerokość i długość geograficzna dla zaznaczonych telefonów. W Mapach Google skopiujesz je prawym przyciskiem myszy.", gpsSet: "Ustaw", gpsReset: "Prawdziwa lokalizacja", gpsBad: "Wpisz szerokość i długość, na przykład 52.2297, 21.0122.", gpsDone: n => `Zrobione, telefony: ${n}`,
   size: "Wielkość podglądu", stopAll: "Zatrzymaj wszystko", providers: "Dostawcy AI", newTask: "Nowe zadanie", taskHint: "Co ma się stać na telefonach? Na przykład: otwórz Ustawienia i podaj wersję iOS.",
   provider: "Dostawca AI", approval: "Pytaj mnie", apRisky: "przed ryzykownym krokiem", apEvery: "przed każdym krokiem", apNever: "nigdy", maxSteps: "Limit kroków",
   tasks: "Zadania", home: "Ekran główny", lock: "Zablokuj", close: "Zamknij", typeHint: "Wpisz tekst na telefonie", send: "Wpisz", addProvider: "Dodaj dostawcę", name: "Nazwa", address: "Adres (zgodny z OpenAI)",
@@ -320,7 +328,7 @@ function drawPhones() {
     card.querySelector("img").hidden = d.status !== "ready" || !card.querySelector("img").src;
     card.querySelector(".screen span").hidden = !card.querySelector("img").hidden;
     card.querySelector(".screen span").textContent = d.status === "ready" ? T.loadingScreen : detail(d);
-    card.querySelector(".doing").textContent = run ? (run.question?.text || run.last?.thought || T["s_" + run.status]) : d.ios && d.ios !== "demo" ? "iOS " + d.ios : "";
+    card.querySelector(".doing").textContent = run ? (run.question?.text || run.last?.thought || T["s_" + run.status]) : [d.ios && d.ios !== "demo" ? "iOS " + d.ios : "", d.location ? "GPS " + d.location.join(", ") : ""].filter(Boolean).join(" · ");
   });
   const notice = state.usb_error && !state.devices.some(d => d.ios !== "demo") ? "noUsb" : state.devices.length ? "" : "noPhones";
   $("notice").hidden = !notice;
@@ -440,6 +448,21 @@ $("all").onclick = () => { if (picked.size) picked.clear(); else state.devices.f
 $("stopall").onclick = () => attempt(async () => { await api("POST", "/stop_all"); refresh(); });
 $("size").oninput = e => { localStorage.size = e.target.value; draw(); };
 $("lang").onclick = () => { localStorage.lang = lang = lang === "pl" ? "en" : "pl"; translate(); draw(); drawDetail(); };
+
+// Location of the selected phones
+async function gps(action) {
+  if (!picked.size) return toast(T.pick);
+  const done = await Promise.allSettled([...picked].map(udid => api("POST", `/devices/${udid}/act`, action)));
+  const failed = done.find(r => r.status === "rejected");
+  toast(failed ? failed.reason.message : T.gpsDone(done.length));
+  refresh();
+}
+$("gps").onsubmit = e => {
+  e.preventDefault();
+  const found = $("place").value.trim().match(/^(-?\d+(?:\.\d+)?)[,;\s]+(-?\d+(?:\.\d+)?)$/);
+  found ? gps({ action: "set_location", latitude: +found[1], longitude: +found[2] }) : toast(T.gpsBad);
+};
+$("gpsreset").onclick = () => gps({ action: "reset_location" });
 
 // Providers
 const form = $("pform");

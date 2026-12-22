@@ -14,7 +14,7 @@ import pytest
 
 from iphone_fleet.agent import parse_reply
 from iphone_fleet.hub import free_port
-from iphone_fleet.phones import MjpegSplitter, NativePhone
+from iphone_fleet.phones import DirectPhone, MjpegSplitter, NativePhone
 
 
 def test_parse_reply():
@@ -66,6 +66,35 @@ def test_native_touch_revives_the_stream_and_the_input_channel():
     asyncio.run(phone.act({"action": "tap", "x": 0.5, "y": 1}))
     contact, release = ("contact", 32768, 65535), ("release", 32768, 65535)
     assert calls == [("stream", True), contact, "reopen", contact, ("stream", False), release]
+
+
+def test_direct_touch_marks_edge_swipes_and_reports_a_lost_service():
+    class Finger:
+        edges = []
+
+        async def drag(self, *path, edge):
+            self.edges.append(edge)
+
+        async def tap(self, *where):
+            raise ConnectionError("the phone closed the channel")
+
+        async def send_button(self, page, usage, state):
+            pass
+
+    async def scenario():
+        phone = DirectPhone("x", 0)
+        phone.finger, phone.broken = Finger(), asyncio.get_running_loop().create_future()
+        for x1, y1, x2, y2 in ((0.5, 1, 0.5, 0.3), (0.5, 0, 0.5, 0.5), (0, 0.5, 0.6, 0.5), (0.5, 0.7, 0.5, 0.3)):
+            await phone.act({"action": "swipe", "x1": x1, "y1": y1, "x2": x2, "y2": y2})
+        assert Finger.edges == [3, 1, 2, 0]  # bottom, top, left, none
+        assert phone.awake_until > time.monotonic()  # a phone in use stays lit
+        await phone.act({"action": "button", "button": "lock"})
+        assert phone.awake_until == 0  # and a locked one stays dark
+        with pytest.raises(ConnectionError):
+            await phone.act({"action": "tap", "x": 0.5, "y": 0.5})
+        assert isinstance(phone.broken.exception(), ConnectionError)  # run() sees this and reconnects
+
+    asyncio.run(scenario())
 
 
 class FakeAI(BaseHTTPRequestHandler):
@@ -227,6 +256,16 @@ def test_other_sites_are_refused(hub):
         {"sec-fetch-site": "cross-site"},
     ):
         assert hub.get("/api/state", headers=headers).status_code == 403, headers
+
+
+def test_location(hub):
+    act = lambda **a: hub.post("/api/devices/demo-02/act", json=a).status_code
+    place = lambda: next(d for d in hub.get("/api/state").json()["devices"] if d["udid"] == "demo-02")["location"]
+    assert act(action="set_location", latitude=91, longitude=0) == 400
+    assert act(action="set_location", latitude=-33.8568, longitude=151.2153) == 200
+    wait(lambda: place() == [-33.8568, 151.2153])
+    assert act(action="reset_location") == 200
+    wait(lambda: place() is None)
 
 
 def test_live_stream(hub):

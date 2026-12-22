@@ -1,7 +1,8 @@
 """The ways to see and touch one iPhone. Every coordinate here is a 0..1 fraction of the screen.
 
-NativePhone  iOS 27+    Apple's own mirroring channel, nothing is installed on the phone
-WdaPhone     iOS 15-26  WebDriverAgent, which must be signed and installed once
+DirectPhone  iOS 17-26  Apple's developer services, nothing is installed on the phone
+NativePhone  iOS 27+    the same, with touch and picture through Apple's screen mirroring
+WdaPhone     iOS 15-16  WebDriverAgent, which must be signed and installed once
 
 This file is the only one that touches pymobiledevice3, including some of its private methods,
 which is why pyproject.toml pins the exact version.
@@ -11,10 +12,12 @@ import asyncio
 import base64
 import contextlib
 import json
+import time
 
 from packaging.version import Version
 
 NATIVE_MIN_IOS = Version("27.0")
+DIRECT_MIN_IOS = Version("17.0")
 SCROLLS = {  # finger path that reveals content in the named direction
     "down": (0.5, 0.72, 0.5, 0.28),
     "up": (0.5, 0.28, 0.5, 0.72),
@@ -35,6 +38,9 @@ class Phone:
     def __init__(self, udid, live_port):
         self.udid, self.live_port = udid, live_port
         self.status, self.detail, self.ios, self.name = "connecting", "", "", ""
+        self.location = None  # the simulated [latitude, longitude], None for the real one
+        self.provider = None  # what Apple's developer services are reached through
+        self._gps = None
 
     async def run(self):
         """Connect, set status to "ready", and return or raise once the connection is over."""
@@ -70,7 +76,7 @@ class Phone:
         """Live JPEG/PNG frames, for backends without a live_url."""
         while True:
             yield await self.image()
-            await asyncio.sleep(0.15)
+            await asyncio.sleep(0.05)
 
     async def act(self, a):
         """Run one action, e.g. {"action": "tap", "x": 0.5, "y": 0.5}. Raises ValueError on a bad one."""
@@ -108,8 +114,40 @@ class Phone:
             await self.button(a["button"])
         elif kind == "open_app":
             await self.launch(await self._bundle_id(str(a.get("app", ""))))
+        elif kind == "set_location":
+            place = [_number(a, "latitude", -90, 90), _number(a, "longitude", -180, 180)]
+            await self.simulate_location(place)
+            self.location = place
+        elif kind == "reset_location":
+            await self.simulate_location(None)
+            self.location = None
         else:
             raise ValueError(f"unknown action {kind!r}")
+
+    async def simulate_location(self, place):
+        """Make every app see [latitude, longitude], or the real position again for None."""
+        from pymobiledevice3.services.dvt.instruments.dvt_provider import DvtProvider
+        from pymobiledevice3.services.dvt.instruments.location_simulation import LocationSimulation
+        from pymobiledevice3.services.simulate_location import DtSimulateLocation
+
+        if Version(self.ios) < Version("17.0"):
+            gps = DtSimulateLocation(self.provider)
+            await (gps.set(*place) if place else gps.clear())
+            return
+        # From iOS 17 on, the phone returns to its real position when this connection closes
+        for attempt in (1, 2):
+            try:
+                if self._gps is None:
+                    dvt = DvtProvider(self.provider)
+                    await dvt.__aenter__()
+                    self._gps = LocationSimulation(dvt)
+                    await self._gps.__aenter__()
+                await (self._gps.set(*place) if place else self._gps.clear())
+                return
+            except Exception:
+                self._gps = None
+                if attempt == 2:
+                    raise
 
     async def _bundle_id(self, wanted):
         apps = await self.apps()
@@ -121,14 +159,18 @@ class Phone:
         return next(iter(matches.values()))
 
 
-def _unit(a, key):
+def _number(a, key, low, high):
     try:
         value = float(a[key])
     except (KeyError, TypeError, ValueError):
         raise ValueError(f"{key} must be a number") from None
-    if not 0 <= value <= 1:  # also rejects NaN
-        raise ValueError(f"{key} is outside the screen")
+    if not low <= value <= high:  # also rejects NaN
+        raise ValueError(f"{key} must be between {low} and {high}")
     return value
+
+
+def _unit(a, key):
+    return _number(a, key, 0, 1)
 
 
 async def _connect(phone):
@@ -173,7 +215,123 @@ async def _list_apps(provider):
     }
 
 
-class NativePhone(Phone):
+class DirectPhone(Phone):
+    HID = "com.apple.coredevice.hid.indigo"
+
+    async def run(self):
+        from pymobiledevice3.remote.core_device.hid_service import IndigoHIDService, UniversalHIDServiceService
+        from pymobiledevice3.remote.userspace_tunnel import UserspaceRsdTunnel
+        from pymobiledevice3.services.dvt.instruments.dvt_provider import DvtProvider
+        from pymobiledevice3.services.dvt.instruments.screenshot import Screenshot
+
+        async with await _connect(self):
+            pass
+        self.detail = "Opening the tunnel"
+        async with UserspaceRsdTunnel(serial=self.udid) as self.rsd:
+            self.detail = "Mounting Apple's developer image (the first time downloads it)"
+            await _mount(self.rsd)
+            self.provider = self.rsd
+        # The input services come from the developer image, so only a new tunnel is sure to list them
+        async with UserspaceRsdTunnel(serial=self.udid) as self.rsd:
+            self.provider = self.rsd
+            if self.HID not in self.rsd.peer_info["Services"]:
+                raise NeedsAction(f"iOS {self.ios} does not accept touches from a computer, update the phone")
+            async with (
+                DvtProvider(self.rsd) as dvt,
+                Screenshot(dvt) as self.camera,
+                IndigoHIDService(self.rsd) as self.finger,
+                UniversalHIDServiceService(self.rsd) as self.board,
+            ):
+                self.board_id, self.one_photo = None, asyncio.Lock()
+                self.awake_until = 0
+                self.broken = asyncio.get_running_loop().create_future()
+                self.status, self.detail = "ready", ""
+                await self._stay_connected()
+
+    async def act(self, a):
+        locking = a.get("action") == "button" and a.get("button") == "lock"
+        self.awake_until = 0 if locking else time.monotonic() + 300
+        await super().act(a)
+
+    async def _stay_connected(self):
+        """Keep a phone in use lit, and raise as soon as it is gone or a service of it died."""
+        while True:
+            await asyncio.wait([self.broken], timeout=5)
+            if self.broken.done():
+                raise self.broken.exception()
+            await asyncio.wait_for(self.rsd.service.ping(), 10)
+            if time.monotonic() < self.awake_until:
+                # iOS dims the screen before it locks, and the first touch then only lights it up again.
+                # A press of Shift counts as use and does nothing else.
+                for state in (1, 2):  # down, up
+                    await self._use(self.finger.send_button(0x07, 0xE1, state))
+
+    async def _use(self, call):
+        """Await a call to the phone. If the service has failed, run() reconnects everything."""
+        try:
+            return await asyncio.wait_for(call, 15)
+        except Exception as e:
+            if not self.broken.done():
+                self.broken.set_exception(ConnectionError(f"lost a service of the phone: {e!r}"))
+            raise
+
+    async def image(self):
+        async with self.one_photo:
+            return await self._use(self.camera.get_screenshot())
+
+    async def apps(self):
+        return await _list_apps(self.rsd)
+
+    async def drag(self, x1, y1, x2, y2, seconds):
+        # iOS tells a swipe that starts at an edge (go home, go back, notifications) by this mark
+        edge = 3 if y1 > 0.97 else 1 if y1 < 0.02 else 2 if x1 < 0.02 else 4 if x1 > 0.98 else 0
+        await self._use(self.finger.drag(x1, y1, x2, y2, max(2, round(seconds * 60)), seconds, edge=edge))
+
+    async def press(self, x, y, seconds):
+        await self._use(self.finger.tap(x, y, seconds))
+
+    async def _copy(self, text):
+        from pymobiledevice3.remote.core_device.pasteboard_service import PasteboardService
+
+        async with PasteboardService(self.rsd) as pasteboard:
+            await pasteboard.set_text(text)
+
+    async def _keys(self, *usages):
+        if self.board_id is None:
+            self.board_id = await self._use(self.board.create_keyboard_service())
+        await self._use(self.board.send_keyboard(self.board_id, usages))
+        await asyncio.sleep(0.04)
+
+    async def type(self, text):
+        # Pasting handles every alphabet and is not touched by autocorrect.
+        from pymobiledevice3.remote.core_device.hid_service import KEY_LEFT_GUI, KEY_V
+
+        await self._copy(text)
+        await self._keys(KEY_LEFT_GUI)
+        await self._keys(KEY_LEFT_GUI, KEY_V)
+        await self._keys(KEY_LEFT_GUI)
+        await self._keys()
+
+    async def key(self, name):
+        from pymobiledevice3.remote.core_device.hid_service import KEY_BACKSPACE, KEY_ENTER
+
+        await self._keys({"enter": KEY_ENTER, "backspace": KEY_BACKSPACE}[name])
+        await self._keys()
+
+    async def button(self, name):
+        usage = {"home": 0x40, "lock": 0x30, "volume-up": 0xE9, "volume-down": 0xEA}[name]
+        for state in (1, 2):  # down, up
+            await self._use(self.finger.send_button(0x0C, usage, state))
+            await asyncio.sleep(0.06)
+
+    async def launch(self, bundle_id):
+        from pymobiledevice3.remote.core_device.app_service import AppServiceService
+
+        async with AppServiceService(self.rsd) as service:
+            await service.launch_application(bundle_id, kill_existing=False)
+
+
+class NativePhone(DirectPhone):
     async def run(self):
         from pymobiledevice3.remote.core_device.screen_capture_service import ScreenCaptureService
         from pymobiledevice3.remote.core_device.screen_stream import ScreenStreamServer
@@ -198,6 +356,7 @@ class NativePhone(Phone):
         async with UserspaceRsdTunnel(serial=self.udid) as self.rsd:
             self.detail = "Mounting Apple's developer image (the first time downloads it)"
             await _mount(self.rsd)
+            self.provider = self.rsd
             self.detail = "Starting the screen stream"
             self.stream = LocalStream(self.rsd, http_port=self.live_port, audio_default_on=False)
             serving = asyncio.create_task(self.stream.serve())
@@ -229,9 +388,6 @@ class NativePhone(Phone):
         # ponytail: assumes the framebuffer and touch axes agree, true in portrait. Rotate by
         # stream._display_rotation if landscape apps turn out to need it.
         return (await self.capture.capture_screenshot(self.display))["image"]
-
-    async def apps(self):
-        return await _list_apps(self.rsd)
 
     async def _hid(self, handler, **body):
         """Send input through the stream server, which knows the active display and keyboard."""
@@ -271,30 +427,11 @@ class NativePhone(Phone):
         await self._hid("_handle_key", usages=list(usages))
         await asyncio.sleep(0.03)
 
-    async def type(self, text):
-        # Pasting handles every alphabet and is not touched by autocorrect.
-        from pymobiledevice3.remote.core_device.hid_service import KEY_LEFT_GUI, KEY_V
-
+    async def _copy(self, text):
         await self.stream._clipboard_set(text=text)
-        await self._keys(KEY_LEFT_GUI)
-        await self._keys(KEY_LEFT_GUI, KEY_V)
-        await self._keys(KEY_LEFT_GUI)
-        await self._keys()
-
-    async def key(self, name):
-        from pymobiledevice3.remote.core_device.hid_service import KEY_BACKSPACE, KEY_ENTER
-
-        await self._keys({"enter": KEY_ENTER, "backspace": KEY_BACKSPACE}[name])
-        await self._keys()
 
     async def button(self, name):
         await self._hid("_handle_button", name=name)
-
-    async def launch(self, bundle_id):
-        from pymobiledevice3.remote.core_device.app_service import AppServiceService
-
-        async with AppServiceService(self.rsd) as service:
-            await service.launch_application(bundle_id, kill_existing=False)
 
 
 class WdaPhone(Phone):
@@ -322,6 +459,7 @@ class WdaPhone(Phone):
             raise NeedsAction(f"iOS {self.ios} needs WebDriverAgent installed once, see docs/webdriveragent.md")
         self.detail = "Mounting Apple's developer image (the first time downloads it)"
         await _mount(provider)
+        self.provider = provider
         self.detail = "Starting WebDriverAgent"
         test = asyncio.create_task(XCUITestService(provider).run(await TestConfig.create_for(provider, runner)))
         self.wda = WdaServiceClient(self.lockdown, timeout=20)
@@ -450,4 +588,5 @@ async def open_phone(udid, live_port):
         return DemoPhone(udid, live_port)
     async with await create_using_usbmux(serial=udid, autopair=False) as lockdown:
         ios = Version(lockdown.product_version)
-    return (NativePhone if ios >= NATIVE_MIN_IOS else WdaPhone)(udid, live_port)
+    kind = NativePhone if ios >= NATIVE_MIN_IOS else DirectPhone if ios >= DIRECT_MIN_IOS else WdaPhone
+    return kind(udid, live_port)

@@ -1,10 +1,10 @@
-# iOS 15 to 26: installing WebDriverAgent
+# iOS 15 and 16: installing WebDriverAgent
 
-Up to iOS 26, Apple gives no way to touch the screen from a computer without a helper app on the phone. That app is
+On iOS 15 and 16 the screen cannot be touched from a computer without a helper app on the phone. That app is
 [WebDriverAgent](https://github.com/appium/WebDriverAgent), the open source one that Appium uses. It has to be signed
 with an Apple account and installed once per phone. iPhone Fleet finds it and starts it by itself after that.
 
-iPhones with iOS 27 or newer do not need any of this.
+iPhones with iOS 17 or newer do not need any of this.
 
 ## With a paid Apple Developer account (best for many phones)
 
