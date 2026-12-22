@@ -236,6 +236,9 @@ class NativePhone(Phone):
     async def _hid(self, handler, **body):
         """Send input through the stream server, which knows the active display and keyboard."""
         payload = json.dumps(body).encode()
+        # iOS drops touches while no screen stream is running. The server starts one by itself, but
+        # after a failed start or repeated stalls it waits for a viewer, and usually nobody has one open.
+        await self.stream._ensure_fresh_stream(force=self.stream._device_silent)
         try:
             code, message = await getattr(self.stream, handler)(payload)
         except Exception:  # a dead input channel stays dead until it is reopened

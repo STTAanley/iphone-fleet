@@ -14,7 +14,7 @@ import pytest
 
 from iphone_fleet.agent import parse_reply
 from iphone_fleet.hub import free_port
-from iphone_fleet.phones import MjpegSplitter
+from iphone_fleet.phones import MjpegSplitter, NativePhone
 
 
 def test_parse_reply():
@@ -39,6 +39,33 @@ def test_mjpeg_splitter_with_any_chunking():
     for size in (1, 7, 4096):
         split = MjpegSplitter()
         assert [f for i in range(0, len(stream), size) for f in split.feed(stream[i : i + size])] == frames
+
+
+def test_native_touch_revives_the_stream_and_the_input_channel():
+    calls = []
+
+    class Stream:
+        _device_silent = True
+
+        async def _ensure_fresh_stream(self, force):
+            calls.append(("stream", force))
+            self._device_silent = False
+
+        async def _stop_hid(self):
+            calls.append("reopen")
+
+        async def _handle_touch(self, body):
+            touch = json.loads(body)
+            calls.append((touch["type"], touch["x"], touch["y"]))
+            if len(calls) == 2:
+                raise ConnectionError("input channel died")
+            return 200, b"ok"
+
+    phone = NativePhone("x", 0)
+    phone.stream = Stream()
+    asyncio.run(phone.act({"action": "tap", "x": 0.5, "y": 1}))
+    contact, release = ("contact", 32768, 65535), ("release", 32768, 65535)
+    assert calls == [("stream", True), contact, "reopen", contact, ("stream", False), release]
 
 
 class FakeAI(BaseHTTPRequestHandler):
