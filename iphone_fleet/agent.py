@@ -31,7 +31,7 @@ Actions:
 {"action": "set_location", "latitude": 52.2297, "longitude": 21.0122}   simulates the GPS position; only when the \
 task asks for it. {"action": "reset_location"} returns to the real one
 {"action": "login", "login": "NAME", "field": "user"}   types a saved login into the focused field; "field" is "user" \
-or "password". You never see the password. Only for the app or site that login is named after
+or "password". You never see the password: tap its field and look first, then send this as the first action. Only for the app or site that login is named after
 {"action": "wait", "seconds": 2}   while something loads
 {"action": "ask_user", "question": "..."}   when you need information or a decision from the owner
 {"action": "done", "success": true, "result": "what was achieved, or the answer to the task"}
@@ -90,6 +90,8 @@ def parse_steps(answer, coords, size):
         action = {k: v for k, v in item.items() if k not in ("thought", "risky")}
         if steps and action["action"] not in BLIND:
             break  # it was chosen on a screen that will be gone by then, so the model has to look again
+        if steps and action["action"] == "login" and action.get("field") == "password":
+            break  # never typed blind: in a field that is not for passwords it would be readable
         for key in XY & action.keys():
             try:
                 value = float(action[key]) / (w if key[0] == "x" else h)
@@ -110,7 +112,10 @@ def parse_reply(answer, coords, size):
 
 def same_screen(a, b):
     """True when two screenshots differ by less than a blinking cursor or a clock tick."""
-    a, b = (Image.open(io.BytesIO(x)).convert("L").resize((64, 128)) for x in (a, b))
+    a, b = (Image.open(io.BytesIO(x)) for x in (a, b))
+    for img in (a, b):
+        img.draft("L", (64, 128))  # decodes a JPEG at a fraction of its size
+    a, b = (img.convert("L").resize((64, 128)) for img in (a, b))
     return sum(ImageChops.difference(a, b).histogram()[12:]) <= 8
 
 

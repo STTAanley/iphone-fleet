@@ -135,6 +135,7 @@ svg.i { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-widt
 .list button.grow { text-align: left; white-space: normal; border-radius: 16px; padding: 11px 16px }
 .ask { display: flex; gap: 10px 18px; align-items: center; padding: 12px 10px 12px 14px; border-radius: 22px; background: light-dark(rgb(255 178 46 / .22), rgb(255 190 77 / .13)); margin-bottom: 8px }
 .ask p { overflow-wrap: anywhere; white-space: pre-wrap }
+.ask .what { font-weight: 600; font-size: 14px }
 .ask form { display: flex; gap: 6px }
 
 /* ---- Activity ---- */
@@ -446,7 +447,7 @@ const WORDS = {
     cities: [["Warszawa", 52.2297, 21.0122], ["Kraków", 50.0617, 19.9373], ["Gdańsk", 54.352, 18.6466], ["Wrocław", 51.1079, 17.0385], ["Berlin", 52.52, 13.405], ["Londyn", 51.5074, -0.1278], ["Nowy Jork", 40.7128, -74.006]],
     tasks: ["Otwórz Ustawienia i podaj wersję iOS oraz ile jest wolnego miejsca. Niczego nie zmieniaj.", "Otwórz Safari, znajdź pogodę na jutro w Warszawie i podaj temperaturę.", "Otwórz Notatki i zapisz notatkę o tytule Zakupy: mleko, chleb, kawa."], keep: "Zapisz to, co wpisano poniżej", kept: "Zapisano", writeFirst: "Najpierw wpisz zadanie w polu poniżej.",
     everyone: "Wszystkie telefony", keepGroup: "Zapisz zaznaczone jako grupę", groupName: "Nazwa grupy", remove: "Usuń", pickFirst: "Zaznacz telefony, żeby zapisać je jako grupę.",
-    allow: "Zezwól", deny: "Odmów", allowAll: n => `Zezwól na wszystkie (${n})`, answer: "Odpowiedz", more: n => `i jeszcze ${n}`, pause: "Wstrzymaj", resume: "Wznów", stop: "Zatrzymaj", copy: "Kopiuj wyniki", copyCode: "Kopiuj", copied: "Skopiowano", again: "Powtórz", noRuns: "Tu zobaczysz zadania i ich wyniki.", doneOf: (a, b) => `${a} z ${b} zakończone`,
+    noSecrets: "Nie wpisuj tu haseł, bo trafią do AI i historii. Zapisz je w Loginach.", allow: "Zezwól", deny: "Odmów", allowAll: n => `Zezwól na wszystkie (${n})`, answer: "Odpowiedz", more: n => `i jeszcze ${n}`, pause: "Wstrzymaj", resume: "Wznów", stop: "Zatrzymaj", copy: "Kopiuj wyniki", copyCode: "Kopiuj", copied: "Skopiowano", again: "Powtórz", noRuns: "Tu zobaczysz zadania i ich wyniki.", doneOf: (a, b) => `${a} z ${b} zakończone`,
     s_queued: "W kolejce", s_running: "Pracuje", s_paused: "Wstrzymane", s_waiting: "Czeka na Ciebie", s_done: "Gotowe", s_failed: "Nie udało się", s_stopped: "Zatrzymane", tokens: n => `Tokeny: ${n}`,
     a_tap: "stuknięcie", a_double_tap: "podwójne stuknięcie", a_long_press: "przytrzymanie", a_swipe: "przesunięcie", a_scroll: a => `przewinięcie ${{ up: "w górę", down: "w dół", left: "w lewo", right: "w prawo" }[a.direction]}`, a_type: a => `wpisanie „${a.text}”`, a_key: a => `klawisz ${a.key}`, a_button: a => a.button === "home" ? "ekran główny" : `przycisk ${a.button}`, a_open_app: a => `otwarcie: ${a.app}`, a_set_location: "zmiana lokalizacji", a_reset_location: "prawdziwa lokalizacja", a_login: a => `wpisanie ${a.field === "password" ? "hasła" : "loginu"}: ${a.login}`, a_wait: "czekanie", a_ask_user: "pytanie do Ciebie", a_done: "koniec", unchanged: "ekran się nie zmienił",
     yourModels: "Twoje modele", addModel: "Dodaj", name: "Nazwa", address: "Adres (zgodny z OpenAI)", key: "Klucz API", model: "Model", coords: "Współrzędne", cPixel: "piksele", cNorm: "od 0 do 1000", parallel: "Zapytań naraz", save: "Zapisz", test: "Sprawdź", listModels: "Pokaż modele", saved: "Zapisano.", keyKept: "zapisany, puste nie zmienia", keyHint: "klucz albo env:NAZWA",
@@ -472,7 +473,7 @@ const WORDS = {
     cities: [["Warsaw", 52.2297, 21.0122], ["Berlin", 52.52, 13.405], ["London", 51.5074, -0.1278], ["Paris", 48.8566, 2.3522], ["New York", 40.7128, -74.006], ["San Francisco", 37.7749, -122.4194], ["Tokyo", 35.6762, 139.6503]],
     tasks: ["Open Settings and tell me the iOS version and how much space is free. Change nothing.", "Open Safari, find tomorrow's weather in London and give me the temperature.", "Open Notes and write a note titled Shopping: milk, bread, coffee."], keep: "Save what is written below", kept: "Saved", writeFirst: "Write a task in the field below first.",
     everyone: "All phones", keepGroup: "Save the selection as a group", groupName: "Group name", remove: "Remove", pickFirst: "Select phones to save them as a group.",
-    allow: "Allow", deny: "Refuse", allowAll: n => `Allow all (${n})`, answer: "Answer", more: n => `and ${n} more`, pause: "Pause", resume: "Resume", stop: "Stop", copy: "Copy results", copyCode: "Copy", copied: "Copied", again: "Repeat", noRuns: "Tasks and their results appear here.", doneOf: (a, b) => `${a} of ${b} finished`,
+    noSecrets: "Do not write passwords here, the AI and the history would have them. Save them under Logins.", allow: "Allow", deny: "Refuse", allowAll: n => `Allow all (${n})`, answer: "Answer", more: n => `and ${n} more`, pause: "Pause", resume: "Resume", stop: "Stop", copy: "Copy results", copyCode: "Copy", copied: "Copied", again: "Repeat", noRuns: "Tasks and their results appear here.", doneOf: (a, b) => `${a} of ${b} finished`,
     s_queued: "Queued", s_running: "Working", s_paused: "Paused", s_waiting: "Waiting for you", s_done: "Done", s_failed: "Failed", s_stopped: "Stopped", tokens: n => `Tokens: ${n}`,
     a_tap: "tap", a_double_tap: "double tap", a_long_press: "long press", a_swipe: "swipe", a_scroll: a => `scroll ${a.direction}`, a_type: a => `type “${a.text}”`, a_key: a => `press ${a.key}`, a_button: a => `${a.button} button`, a_open_app: a => `open ${a.app}`, a_set_location: "change location", a_reset_location: "real location", a_login: a => `type the ${a.field === "password" ? "password" : "login"} for ${a.login}`, a_wait: "wait", a_ask_user: "ask you", a_done: "finish", unchanged: "the screen did not change",
     yourModels: "Your models", addModel: "Add", name: "Name", address: "Address (OpenAI-compatible)", key: "API key", model: "Model", coords: "Coordinates", cPixel: "pixels", cNorm: "0 to 1000", parallel: "Requests at once", save: "Save", test: "Test", listModels: "List models", saved: "Saved.", keyKept: "saved, empty keeps it", keyHint: "key, or env:NAME",
@@ -501,6 +502,7 @@ const DETAILS_PL = [
   [/^Stopped by the owner/, "Zatrzymane przez Ciebie"], [/^Stopped after (\d+) steps.*/, "Przerwane po $1 krokach, bez końca zadania"],
   [/^Turning on Developer Mode.*/, "Włączam tryb dewelopera, telefon uruchamia się ponownie"],
   [/^Opening the tunnel/, "Otwieram połączenie"], [/^Mounting Apple.*/, "Wgrywam obraz deweloperski Apple (za pierwszym razem pobiera go z sieci)"],
+  [/^ConnectionError: could not download.*/, "Nie udało się pobrać obrazu deweloperskiego Apple, sprawdź internet. Próbuję dalej"],
   [/^Starting the screen stream/, "Uruchamiam obraz"], [/^Starting WebDriverAgent/, "Uruchamiam WebDriverAgent"], [/^(Starting|Looking for the phone)$/, "Łączę się"], [/^The connection ended/, "Połączenie przerwane, łączę ponownie"],
 ];
 const $ = id => document.getElementById(id), all = s => document.querySelectorAll(s);
@@ -675,7 +677,7 @@ function build(el, d) {
 function toggle(udid) { picked.has(udid) ? picked.delete(udid) : picked.add(udid); draw(); }
 
 function drawWall() {
-  for (const [udid, el] of cards) if (!phone(udid)) { el.remove(); cards.delete(udid); picked.delete(udid); }
+  for (const [udid, el] of cards) if (!phone(udid)) { el.remove(); cards.delete(udid); }
   for (const d of state.devices) {
     let el = cards.get(d.udid);
     if (!el) { cards.set(d.udid, el = newCard(d)); $("wall").append(el); laid = ""; }
@@ -768,6 +770,9 @@ async function pictures() {
 const waiting = {};  // a phone's newest picture while the one before is still being unpacked
 function arrived(udid, jpeg) { const idle = !(udid in waiting); waiting[udid] = jpeg; if (idle) unpack(udid); }
 async function unpack(udid) {
+  try { await unpackAll(udid); } finally { delete waiting[udid]; }
+}
+async function unpackAll(udid) {
   while (waiting[udid]) {
     const jpeg = waiting[udid];
     waiting[udid] = null;
@@ -787,7 +792,6 @@ async function unpack(udid) {
     }
     picture.close();
   }
-  delete waiting[udid];
 }
 // iOS 27 brings a video viewer of its own, used while one phone is controlled
 function viewer(el, d) {
@@ -806,7 +810,7 @@ function take(list) {
   document.activeElement?.blur();
   draw();
 }
-function leave() { hands = lead = null; for (const el of cards.values()) show(el, [0, 0], ""); draw(); }
+function leave() { if (held) finger("up", held); hands = lead = null; for (const el of cards.values()) show(el, [0, 0], ""); draw(); }
 async function together(action, to = targets()) {
   const anywhere = ["open_app", "set_location", "reset_location"].includes(action.action) || action.button === "home";
   const able = to.filter(u => anywhere || !watchOnly(phone(u)));
@@ -819,13 +823,14 @@ async function together(action, to = targets()) {
 }
 // The finger is sent while it moves. Only the newest place waits its turn, so a slow phone never falls behind.
 const moments = [];
-let sending = false;
+let sending = false, held = null;  // where a finger is down right now
 async function finger(phase, [x, y]) {
   if (phase === "move" && moments.at(-1)?.phase === "move") moments.pop();
-  moments.push({ action: "touch", phase, x, y });
+  held = phase === "up" ? null : [x, y];
+  moments.push({ action: "touch", phase, x, y, to: hands });
   if (sending) return;
   sending = true;
-  while (moments.length) { const now = moments.shift(); if (hands) await together(now, hands); }
+  while (moments.length) { const { to, ...now } = moments.shift(); await together(now, to); }
   sending = false;
 }
 function touching(glass, udid) {
@@ -856,9 +861,9 @@ function touching(glass, udid) {
 let line = Promise.resolve();
 const send = action => { line = line.then(() => hands && together(action)); };
 document.addEventListener("keydown", e => {
-  const inField = e.target.closest?.("input, textarea, select, dialog, [contenteditable]");
+  const inField = e.target.closest?.("input, textarea, select, dialog, [contenteditable]"), onButton = e.target.closest?.("button, summary, a") && ["Enter", " "].includes(e.key);
   if (e.key === "Escape" && !document.querySelector("dialog[open]")) { if (tray) openTray(null); else if (hands) leave(); else if (picked.size) { picked.clear(); draw(); } return; }
-  if (inField) return;
+  if (inField || onButton) return;
   if ((e.ctrlKey || e.metaKey) && e.key === "a" && !hands) { e.preventDefault(); state.devices.forEach(d => picked.add(d.udid)); return draw(); }
   if ((e.ctrlKey || e.metaKey || e.altKey) && !e.getModifierState("AltGraph")) return;  // right Alt writes ą, ę, ł
   if (!hands) { if (e.key.length === 1 && e.key !== " ") $("task").focus(); return; }
@@ -885,6 +890,7 @@ $("wall").addEventListener("pointerdown", e => {
   const up = () => { box.remove(); $("wall").removeEventListener("pointermove", move); if (!moved && picked.size) { picked.clear(); draw(); } if (tray && !moved) openTray(null); };
   $("wall").addEventListener("pointermove", move);
   $("wall").addEventListener("pointerup", up, { once: true });
+  $("wall").addEventListener("pointercancel", up, { once: true });
 });
 
 // ---- Top and island
@@ -920,14 +926,15 @@ function drawIsland() {
 }
 // Phones that ask the same thing get one answer together.
 function drawAsks() {
-  const asks = state.runs.filter(r => r.question).reverse(), same = Map.groupBy(asks, r => r.question.kind === "approval" ? r.question.text.split("\n").at(-1) : r.id), groups = [...same.values()];
+  const asks = state.runs.filter(r => r.question).reverse(), same = Map.groupBy(asks, r => r.question.kind === "approval" && r.last?.action?.action !== "login" ? r.question.text.split("\n").at(-1) : r.id), groups = [...same.values()];
   document.title = (asks.length ? `(${asks.length}) ` : "") + "iPhone Fleet";
   const answer = (runs, value) => attempt(async () => { await Promise.all(runs.map(r => api("POST", `/runs/${r.id}/answer`, { answer: value }))); refresh(); });
+  if ($("asks").contains(document.activeElement) && document.activeElement.value) return;  // an answer is being written
   paint($("asks"), asks.map(r => [r.id, r.question, titleOf(r)]), () => {
     const rows = groups.slice(0, 2).map(runs => {
       const q = runs[0].question, input = h("input", { required: true, ariaLabel: T.answer, placeholder: T.answer, autocomplete: "off" });
       const who = runs.length > 4 ? `${T.some(runs.length)}: ${runs.slice(0, 3).map(titleOf).join(", ")}…` : runs.map(titleOf).join(", ");
-      return h("div", { className: "ask" }, h("div", { className: "grow" }, h("h3", {}, who), h("p", { className: "small" }, q.kind === "approval" ? q.text.split("\n")[0] : q.text)),
+      return h("div", { className: "ask" }, h("div", { className: "grow" }, h("h3", {}, who), h("p", { className: "small" }, q.kind === "approval" ? q.text.split("\n")[0] : q.text), q.kind === "approval" ? h("p", { className: "what" }, did(runs[0].last?.action) || q.text.split("\n").at(-1)) : h("p", { className: "soft small" }, T.noSecrets)),
         q.kind === "approval" ? h("div", { className: "row" }, h("button", { type: "button", onclick: () => answer(runs, false) }, T.deny), h("button", { type: "button", className: "main", onclick: () => answer(runs, true) }, runs.length > 1 ? T.allowAll(runs.length) : T.allow))
           : h("form", { onsubmit: e => { e.preventDefault(); answer(runs, input.value); } }, input, h("button", { className: "main" }, T.answer)));
     });
@@ -952,7 +959,7 @@ function openTray(which, again) {
 for (const b of all("[data-tray]")) b.onclick = () => openTray(b.dataset.tray);
 const TRAYS = {
   groups() {
-    const groups = load("groups", {}), choose = list => { hands = null; picked.clear(); list.forEach(u => phone(u) && picked.add(u)); openTray(null); draw(); };
+    const groups = load("groups", {}), choose = list => { hands = null; picked.clear(); list.forEach(u => picked.add(u)); openTray(null); draw(); };
     const kinds = Map.groupBy(state.devices, d => d.model || d.name || ""), rows = [h("div", {}, h("button", { type: "button", className: "grow", onclick: () => choose([]) }, T.everyone))];
     if (kinds.size > 1 && kinds.size < 9) for (const [kind, list] of kinds) rows.push(h("div", {}, h("button", { type: "button", className: "grow", onclick: () => choose(list.map(d => d.udid)) }, `${kind} · ${list.length}`)));
     for (const [name, list] of Object.entries(groups)) rows.push(h("div", {}, h("button", { type: "button", className: "grow", onclick: () => choose(list) }, `${name} · ${list.length}`),
@@ -1004,8 +1011,9 @@ const TRAYS = {
 };
 
 // ---- A task for all of them. {a|b|c} gives each phone its own part, {telefon} or {phone} its name.
+const inOrder = udids => state.devices.map(d => d.udid).filter(u => udids.includes(u));  // the same phone gets the same part again
 const start = (udids, task, texts) => api("POST", "/runs", { udids, task, provider: $("provider").value, approval: $("approval").value, max_steps: 60,
-  texts: texts || Object.fromEntries(udids.map((u, i) => [u, task.replace(/\{(?:telefon|phone)\}/gi, title(phone(u))).replace(/\{([^{}]*\|[^{}]*)\}/g, (_, list) => { const parts = list.split("|"); return parts[i % parts.length].trim(); })])) });
+  texts: texts || Object.fromEntries(inOrder(udids).map((u, i) => [u, task.replace(/\{(?:telefon|phone)\}/gi, title(phone(u))).replace(/\{([^{}]*\|[^{}]*)\}/g, (_, list) => { const parts = list.split("|"); return parts[i % parts.length].trim(); })])) });
 $("say").onsubmit = e => {
   e.preventDefault();
   if (!state.providers.length) return openSettings("models");
@@ -1037,12 +1045,12 @@ function drawSide() {
   paint(box, [shown.map(b => b.map(r => [r.id, r.status, r.pausing, r.step_count, r.result, titleOf(r), opened.has(r.id) && full[r.id]?.steps?.length])), hands], () => shown.length ? shown.map(batch) : h("p", { className: "soft" }, T.noRuns));
 }
 function batch(runs) {
-  const bad = runs.filter(r => ["failed", "stopped"].includes(r.status) && phone(r.udid));
+  const bad = runs.filter(r => r.status === "failed" && phone(r.udid) && newest(r.udid) === r);  // not if something was tried since
   const going = runs.filter(r => !FINAL.includes(r.status)), pausing = going.length && going.every(r => r.pausing || r.status === "queued");
   const each = command => attempt(async () => { await Promise.all(going.filter(r => command === "stop" || r.status !== "queued").map(r => api("POST", `/runs/${r.id}/${command}`))); refresh(); });
   return h("section", { className: "batch" }, h("div", {}, h("p", { className: "soft small" }, `${new Date(runs[0].created * 1000).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" })} · ${T.doneOf(runs.length - going.length, runs.length)}`), h("h2", {}, runs[0].template)),
     h("div", { className: "row" }, going.length ? [h("button", { onclick: () => each(pausing ? "resume" : "pause") }, pausing ? T.resume : T.pause), h("button", { className: "bad", onclick: () => each("stop") }, T.stop)]
-      : [bad.length && bad.length < runs.length + 1 ? h("button", { onclick: () => attempt(async () => { await start(bad.map(r => r.udid), runs[0].template, Object.fromEntries(bad.map(r => [r.udid, r.task]))); refresh(); }) }, T.retry(bad.length)) : null, h("button", { onclick: () => { hands = null; picked.clear(); runs.forEach(r => phone(r.udid) && picked.add(r.udid)); $("task").value = runs[0].template; $("task").focus(); draw(); } }, T.again), h("button", { onclick: () => navigator.clipboard.writeText(runs.map(r => [titleOf(r), T["s_" + r.status], inWords(r.result)].map(v => v.replace(/\s+/g, " ")).join("\t")).join("\n")).then(() => toast(T.copied)) }, T.copy)]),
+      : [bad.length ? h("button", { onclick: () => attempt(async () => { await start(bad.map(r => r.udid), runs[0].template, Object.fromEntries(bad.map(r => [r.udid, r.task]))); refresh(); }) }, T.retry(bad.length)) : null, h("button", { onclick: () => { hands = null; picked.clear(); runs.forEach(r => phone(r.udid) && picked.add(r.udid)); $("task").value = runs[0].template; $("task").focus(); draw(); } }, T.again), h("button", { onclick: () => navigator.clipboard.writeText(runs.map(r => [titleOf(r), T["s_" + r.status], inWords(r.result)].map(v => v.replace(/\s+/g, " ")).join("\t")).join("\n")).then(() => toast(T.copied)) }, T.copy)]),
     runs.map(r => {
       const s = h("em", {}, T["s_" + r.status]), el = h("details", { className: "res", open: opened.has(r.id) }, h("summary", {}, h("span", { className: "name" }, titleOf(r), s), h("span", { className: "small" }, inWords(r.result) || r.last?.thought || "")));
       s.dataset.s = r.status;
@@ -1051,9 +1059,9 @@ function batch(runs) {
       return el;
     }));
 }
+const did = a => { const w = a && T["a_" + a.action]; return typeof w === "function" ? w(a) : w || a?.action; };
 function step(s) {
-  const w = s.action && T["a_" + s.action.action];
-  return h("li", {}, h("span", {}, String(s.n)), h("div", {}, s.thought || "", s.action ? h("small", {}, [typeof w === "function" ? w(s.action) : w || s.action.action, /did not change/.test(s.outcome) ? T.unchanged : /^(ok|finished)$/.test(s.outcome || "ok") ? "" : s.outcome].filter(Boolean).join(", ")) : null));
+  return h("li", {}, h("span", {}, String(s.n)), h("div", {}, s.thought || "", s.action ? h("small", {}, [did(s.action), /did not change/.test(s.outcome) ? T.unchanged : /^(ok|finished)$/.test(s.outcome || "ok") ? "" : s.outcome].filter(Boolean).join(", ")) : null));
 }
 
 function draw() { drawWall(); drawTop(); drawIsland(); drawSide(); }

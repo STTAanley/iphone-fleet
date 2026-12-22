@@ -143,9 +143,11 @@ class Phone:
         elif kind == "type":
             if not isinstance(a.get("text"), str) or not a["text"]:
                 raise ValueError("text must be a non-empty string")
-            await self.type(a["text"])
-            if a.get("secret"):
-                await self.forget()
+            try:
+                await self.type(a["text"])
+            finally:
+                if a.get("secret"):
+                    await self.forget()
         elif kind == "key":
             key = a.get("key")
             if key in KEYS:
@@ -299,8 +301,15 @@ async def _mount(provider):
     from pymobiledevice3.exceptions import AlreadyMountedError
     from pymobiledevice3.services.mobile_image_mounter import auto_mount
 
-    with contextlib.suppress(AlreadyMountedError):
-        await auto_mount(provider)
+    for attempt in range(8):
+        try:
+            with contextlib.suppress(AlreadyMountedError):
+                await auto_mount(provider)
+            return
+        except OSError as e:  # the download broke off, which "requests" reports as a kind of OSError
+            if attempt == 7:
+                raise ConnectionError("could not download Apple's developer image, check the internet") from e
+            await asyncio.sleep(2)
 
 
 async def _list_apps(provider):

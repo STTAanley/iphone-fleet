@@ -409,6 +409,10 @@ def test_mcp(hub):
             await session.call_tool("act", {"udid": "demo-02", "action": {"action": "open_app", "app": "Settings"}})
             shot = await session.call_tool("screenshot", {"udid": "demo-02"})
             bad = await session.call_tool("act", {"udid": "demo-02", "action": {"action": "fly"}})
+            login = {"action": "login", "login": "x", "field": "password"}
+            assert (
+                "start_task" in (await session.call_tool("act", {"udid": "demo-02", "action": login})).content[0].text
+            )
             return shot.content[0], bad
 
     shot, bad = asyncio.run(talk())

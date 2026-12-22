@@ -9,11 +9,13 @@ ChatGPT, Claude, Gemini, każdą usługą zgodną z OpenAI oraz z modelami lokal
 
 - **Sterujesz wieloma naraz.** Zaznacz telefony, a jedno kliknięcie, przesunięcie, klawisz, aplikacja albo lokalizacja
   trafi na wszystkie. Możesz też napisać jedno zadanie: każdy telefon dostanie własne AI, a wyniki zbiorą się na liście.
-- **Widzisz wszystko.** Ekrany wszystkich telefonów obok siebie, tak duże, jak się da, ze śladem dotyku AI i dziennikiem
+- **Widzisz wszystko.** Każdy iPhone od 7 do 18 Pro Max narysowany z prawdziwych wymiarów, wszystkie obok siebie, tak duże, jak się da, ze śladem dotyku AI i dziennikiem
   kroków z uzasadnieniem.
 - **Ty decydujesz.** Możesz wstrzymać zadanie, zatrzymać jeden telefon albo wszystkie. Klikając w obraz na żywo,
   przejmujesz sterowanie. Domyślnie AI pyta o zgodę przed krokami, które uzna za ryzykowne, np. wysłaniem, zakupem
   lub usunięciem.
+- **Loginy.** Zapisujesz je osobno dla każdego telefonu. Wpisuje je program, gdy AI poprosi o nie po nazwie, więc AI nigdy
+  nie widzi hasła.
 - **Lokalizacja.** Na zaznaczonych telefonach ustawisz symulowaną pozycję GPS i wrócisz do prawdziwej.
 - **Dowolny model.** Różne zadania mogą używać różnych dostawców. Przycisk *Sprawdź* pokazuje, czy model naprawdę widzi
   ekran i trafia w przycisk, bo wiele małych modeli tego nie potrafi.
@@ -41,7 +43,8 @@ Panel otworzy się pod adresem http://127.0.0.1:8787, a wszystko wyjaśnia w nim
 repozytorium na Windowsie, wystarczy kliknąć dwa razy `start-windows.bat`. Żeby go obejrzeć bez telefonu, uruchom `iphone-fleet --demo 20`.
 
 1. Podłącz iPhone'a, odblokuj go i stuknij *Zaufaj*.
-2. Gdy panel poprosi o tryb dewelopera, kliknij telefon i pozwól panelowi go włączyć. Na telefonie z kodem blokady trzeba
+2. Gdy panel poprosi o tryb dewelopera, kliknij telefon i pozwól panelowi go włączyć albo zezwól na to raz dla wszystkich
+   w Ustawieniach. Na telefonie z kodem blokady trzeba
    to zrobić ręcznie: Ustawienia > Prywatność i ochrona > Tryb dewelopera.
 3. Ustaw autoblokadę na *Nigdy*, bo zablokowanego telefonu nie da się obsługiwać.
 4. Dodaj dostawcę AI, zaznacz telefony i wpisz zadanie.
@@ -52,7 +55,8 @@ repozytorium na Windowsie, wystarczy kliknąć dwa razy `start-windows.bat`. Że
 | 17.4 do 26 | usługi deweloperskie Apple | nic |
 | 15 i 16 | WebDriverAgent | [aplikację pomocniczą, jednorazowo](docs/webdriveragent.md) |
 
-Na iOS 17.4 do 26 obraz na żywo ma kilka klatek na sekundę. iOS 27 przesyła wideo.
+Na iOS 17.4 do 26 obraz telefonu, którego dotykasz, ma ok. 9 klatek na sekundę, a gdy naraz porusza się wiele, mniej, bo
+jeden kontroler USB 2 przenosi tylko ok. 35 MB/s. iOS 27 przesyła wideo.
 
 Na iOS 15 i 16 obraz, otwieranie aplikacji i lokalizacja działają bez aplikacji pomocniczej. Wymagają jej dotyk i pisanie.
 
@@ -75,7 +79,8 @@ Wybór modelu lokalnego na kartę 8 GB opisują [modele bez ograniczeń](docs/mo
 Każdy krok wysyła jeden zrzut ekranu. Przy modelach lokalnych zostaje on na Twoim komputerze, wszyscy pozostali dostawcy
 widzą to, co jest na telefonie.
 
-Klucze są zapisane bez szyfrowania w `~/.iphone-fleet/config.json`. Żeby klucz tam nie trafił, wpisz w jego polu `env:NAZWA`,
+Klucze i hasła są zapisane w `~/.iphone-fleet/config.json`. Na Windowsie są zaszyfrowane dla Twojego konta, na macOS i Linuksie
+to zwykły tekst dostępny tylko dla Ciebie. Żeby klucz tam nie trafił, wpisz w jego polu `env:NAZWA`,
 a będzie czytany z tej zmiennej środowiskowej. W tym samym folderze jest `history.jsonl` z każdym zakończonym zadaniem,
 razem z wpisywanym tekstem.
 

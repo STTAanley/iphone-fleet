@@ -29,12 +29,12 @@ def _dpapi(function, data):
 
 
 def seal(text):
-    if sys.platform != "win32" or not text or text.startswith((MARK, "env:")):
+    if sys.platform != "win32" or not text:
         return text
     return MARK + base64.b64encode(_dpapi("CryptProtectData", text.encode())).decode()
 
 
 def unseal(text):
-    if not text.startswith(MARK):
+    if sys.platform != "win32" or not text.startswith(MARK):
         return text
     return _dpapi("CryptUnprotectData", base64.b64decode(text[len(MARK) :])).decode()

@@ -48,6 +48,8 @@ def main(port):
         {"action":"set_location","latitude":52.2297,"longitude":21.0122} simulates the GPS position
         {"action":"reset_location"} returns to the real position
         """
+        if action.get("action") == "login":  # nobody would be asked, unlike in a task
+            raise ToolError("saved logins only work in tasks and in the panel: use start_task")
         call("POST", f"/api/devices/{udid}/act", json=action)
         return "ok"
 

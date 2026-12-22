@@ -213,8 +213,14 @@ def test_a_request_that_hangs_gets_a_second_one_beside_it(monkeypatch):
 
 def test_a_guarded_login_asks_even_when_the_task_never_does(monkeypatch):
     logins = [{"name": "Shop", "user": "ann", "ask": True}, {"name": "Mail", "user": "", "ask": False}]
-    fill = lambda name: {"actions": [TAP, {"action": "login", "login": name, "field": "password"}]}
+    fill = lambda name, field: {"action": "login", "login": name, "field": field}
+    replies = [
+        {"actions": [TAP, fill("shop", "user"), fill("shop", "password")]},  # a password is never typed blind
+        {"actions": [fill("shop", "password")]},
+        {"actions": [fill("Mail", "password")]},
+        DONE,
+    ]
     phone = Phone(works=("tap", "login"))
-    run, ok, _ = go(monkeypatch, phone, [fill("shop"), fill("Mail"), DONE], answers=[False], logins=logins)
-    assert ok and phone.acted == ["tap", "tap", "login"]  # refused for Shop, not asked for Mail
-    assert run.steps[1]["outcome"] == "the owner refused this step"
+    run, ok, _ = go(monkeypatch, phone, replies, answers=[True, False], logins=logins)
+    assert ok and phone.acted == ["tap", "login", "login"]  # Shop's password refused, Mail not asked about
+    assert [s["outcome"] for s in run.steps[:4]] == ["ok", "ok", "the owner refused this step", "ok"]

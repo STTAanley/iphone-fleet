@@ -22,7 +22,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 
 from . import agent, llm
 from .phones import enable_developer_mode
-from .vault import seal, unseal
+from .vault import MARK, seal, unseal
 
 log = logging.getLogger("hub")
 HOME = Path(os.environ.get("IPHONE_FLEET_HOME", Path.home() / ".iphone-fleet"))
@@ -192,7 +192,8 @@ class Hub:
         HOME.mkdir(parents=True, exist_ok=True)
         temp = self.config_file.with_suffix(".tmp")
         for p in self.providers.values():
-            p["api_key"] = seal(p.get("api_key", ""))
+            if not p.get("api_key", "").startswith((MARK, "env:")):
+                p["api_key"] = seal(p.get("api_key", ""))
         config = {"providers": self.providers, "logins": self.logins, "settings": self.settings}
         temp.touch(mode=0o600)
         temp.write_text(json.dumps(config, indent=2), encoding="utf-8")
@@ -227,6 +228,7 @@ class Hub:
                     # a phone drops off for a moment when it is unlocked, and longer when we restart it
                     if missing[udid] >= 5 and not self.devices[udid].switching:
                         del missing[udid]
+                        self.devices[udid].look((0, 0), None)
                         threading.Thread(target=self.devices.pop(udid).stop).start()
                 self.look()
                 await asyncio.gather(*(d.refresh() for d in self.devices.values()))
@@ -245,7 +247,7 @@ class Hub:
         """Turn it on from here, because the phone's own process ends when the phone restarts."""
         device.switching, device.switch_after = True, time.monotonic() + 600
         try:
-            await enable_developer_mode(device.udid)
+            await asyncio.wait_for(enable_developer_mode(device.udid), 240)
         except Exception as e:
             log.warning("developer mode of %s: %r", device.udid, e)
             raise
@@ -445,6 +447,8 @@ def build_app(hub, port):
 
     @app.post("/api/devices/{udid}/developer-mode")
     async def developer_mode(udid: str):
+        if hub.device(udid).switching:
+            return {"ok": True}
         try:
             await hub.developer_mode(hub.device(udid))
         except (ValueError, HTTPException):
