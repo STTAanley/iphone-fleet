@@ -22,12 +22,12 @@ state = call("/state")
 phones = [d for d in state["devices"] if d["status"] == "ready"]
 
 if len(sys.argv) == 1:
+    everyone = [phone["udid"] for phone in phones]
+    call("/act", {"udids": everyone, "action": {"action": "button", "button": "home"}})
+    # The app's name as it is written on the phone, or its bundle id, which is the same in every language
+    problems = call("/act", {"udids": everyone, "action": {"action": "open_app", "app": "com.apple.Preferences"}})
     for phone in phones:
-        call(f"/devices/{phone['udid']}/act", {"action": "button", "button": "home"})
-        time.sleep(1)
-        # The app's name as it is written on the phone, or its bundle id, which is the same in every language
-        call(f"/devices/{phone['udid']}/act", {"action": "open_app", "app": "com.apple.Preferences"})
-        print(phone["model"] or phone["name"], "shows Settings")
+        print(phone["model"] or phone["name"], problems[phone["udid"]] or "shows Settings")
 else:
     udids = [d["udid"] for d in phones if "only shows" not in d["detail"]]
     task = {

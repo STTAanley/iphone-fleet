@@ -118,6 +118,15 @@ def build_app(worker, token):
     async def apps():
         return await worker.ready().apps()
 
+    @app.get("/icon/{bundle_id}")
+    async def icon(bundle_id: str):
+        try:
+            return Response(await asyncio.wait_for(worker.ready().icon(bundle_id), 10), media_type="image/png")
+        except HTTPException:
+            raise
+        except Exception as e:
+            raise HTTPException(404, f"no icon: {type(e).__name__}") from None
+
     @app.post("/act")
     async def act(request: Request):
         action = await request.json()

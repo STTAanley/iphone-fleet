@@ -7,8 +7,10 @@ ChatGPT, Claude, Gemini, każdą usługą zgodną z OpenAI oraz z modelami lokal
 
 ![Panel z symulowanymi telefonami](docs/panel.jpg)
 
-- **Widzisz wszystko.** Ekrany wszystkich telefonów obok siebie. Kliknij jeden, żeby zobaczyć obraz na żywo i dziennik
-  kroków z uzasadnieniem każdego z nich.
+- **Sterujesz wieloma naraz.** Zaznacz telefony, a jedno kliknięcie, przesunięcie, klawisz, aplikacja albo lokalizacja
+  trafi na wszystkie. Możesz też napisać jedno zadanie: każdy telefon dostanie własne AI, a wyniki zbiorą się na liście.
+- **Widzisz wszystko.** Ekrany wszystkich telefonów obok siebie, tak duże, jak się da, ze śladem dotyku AI i dziennikiem
+  kroków z uzasadnieniem.
 - **Ty decydujesz.** Możesz wstrzymać zadanie, zatrzymać jeden telefon albo wszystkie. Klikając w obraz na żywo,
   przejmujesz sterowanie. Domyślnie AI pyta o zgodę przed krokami, które uzna za ryzykowne, np. wysłaniem, zakupem
   lub usunięciem.
@@ -68,6 +70,7 @@ następny hub do innego kontrolera USB. Każdy telefon zajmuje na komputerze oko
 
 Naprawdę sprawdzone do tej pory: plan Claude i połączenie z Ollamą. Interfejs zgodny z OpenAI przechodzi też testy z
 atrapą serwera. Plan ChatGPT i Anthropic API nie były jeszcze sprawdzone.
+Wybór modelu lokalnego na kartę 8 GB opisują [modele bez ograniczeń](docs/modele-bez-ograniczen.md).
 
 Każdy krok wysyła jeden zrzut ekranu. Przy modelach lokalnych zostaje on na Twoim komputerze, wszyscy pozostali dostawcy
 widzą to, co jest na telefonie.

@@ -4,443 +4,423 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>iPhone Fleet</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect x='4' y='1' width='8' height='14' rx='2.4' fill='%23b9a7e0'/><circle cx='8' cy='9' r='2' fill='%23ff5a36'/></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect x='3.5' y='.5' width='9' height='15' rx='2.6' fill='%23101216'/><rect x='6' y='2' width='4' height='1.4' rx='.7' fill='%23fff'/></svg>">
 <style>
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#e8e6ee, #14111c);
-  --pane: light-dark(#f6f5f9, #1c1827);
-  --field: light-dark(#fff, #262134);
-  --line: light-dark(#d0ccdb, #383148);
-  --ink: light-dark(#1d1929, #eeebf6);
-  --soft: light-dark(#5e5870, #a79fbd);
-  --go: light-dark(#0b7259, #72d9b4);
-  --stop: light-dark(#b3261e, #ff938b);
-  --touch: #ff5a36;      /* only for the place the AI touches */
-  --call: #ffd65c;       /* only for "a person is needed here" */
-  --call-ink: #1d1929;
-  --head: Bahnschrift, "DIN Alternate", "Avenir Next", system-ui, sans-serif;
-  font: 15px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --sky: light-dark(linear-gradient(#f7f8fa, #e3e6eb), radial-gradient(120% 90% at 50% -10%, #1b1f26, #0b0d10 62%));
+  --ink: light-dark(#0f1115, #f4f6f8);
+  --soft: light-dark(#5c636e, #99a1ad);
+  --glass: light-dark(rgb(255 255 255 / .72), rgb(30 34 41 / .66));
+  --solid: light-dark(#fff, #1a1d23);
+  --veil: light-dark(rgb(15 17 21 / .055), rgb(255 255 255 / .07));
+  --veil2: light-dark(rgb(15 17 21 / .1), rgb(255 255 255 / .13));
+  --edge: light-dark(rgb(15 17 21 / .09), rgb(255 255 255 / .1));
+  --lit: light-dark(#fff, rgb(255 255 255 / .16));
+  --ai: light-dark(#0a6fd6, #7cc4ff);     /* the AI: working, and where it touches */
+  --you: light-dark(#a86400, #ffbe4d);    /* a person is needed */
+  --bad: light-dark(#c02b20, #ff8d82);
+  --ok: light-dark(#16794c, #7fdcae);
+  --ease: cubic-bezier(.32, .72, 0, 1);
+  font: 15px/1.5 "Segoe UI Variable Text", -apple-system, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
 }
-* { box-sizing: border-box }
+* { scrollbar-color: var(--veil2) transparent; box-sizing: border-box; -webkit-tap-highlight-color: transparent }
 [hidden] { display: none !important }
-body { margin: 0; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; background: var(--bg); color: var(--ink) }
-h1, h2, h3, p, ol, ul { margin: 0 }
-h1, h2, h3 { font-family: var(--head); font-weight: 600; line-height: 1.2; text-wrap: balance }
-h1 { font-size: 19px }
-h2 { font-size: 17px }
-button, input, select, textarea { font: inherit; color: inherit }
-button { border: 1px solid var(--line); background: var(--field); border-radius: 9px; padding: 7px 13px; cursor: pointer; white-space: nowrap }
-button:hover:not(:disabled) { border-color: var(--soft) }
-button:disabled { opacity: .45; cursor: default }
-button.go { background: var(--ink); border-color: var(--ink); color: var(--bg); font-weight: 600 }
-button.stop { color: var(--stop) }
-button.plain { border-color: transparent; background: none; color: var(--soft); padding-inline: 8px }
-button.plain:hover { color: var(--ink) }
-:focus-visible { outline: 2px solid var(--go); outline-offset: 2px }
-input:not([type=checkbox]), select, textarea { width: 100%; min-width: 0; background: var(--field); border: 1px solid var(--line); border-radius: 9px; padding: 7px 10px }
+html { background: light-dark(#e3e6eb, #0b0d10) }
+body { margin: 0; height: 100dvh; overflow: hidden; background: var(--sky) fixed; color: var(--ink) }
+h1, h2, h3, p, ul, ol { margin: 0 }
+h1, h2, h3 { font-family: "Segoe UI Variable Display", -apple-system, "SF Pro Display", "Segoe UI", system-ui, sans-serif; font-weight: 600; letter-spacing: -.012em; line-height: 1.2; text-wrap: balance }
+button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit }
+button { border: 0; background: var(--veil); border-radius: 99px; padding: 8px 16px; cursor: pointer; transition: background .25s var(--ease), transform .15s var(--ease), opacity .25s var(--ease); white-space: nowrap }
+button:hover:not(:disabled) { background: var(--veil2) }
+button:active:not(:disabled) { transform: scale(.965) }
+button:disabled { opacity: .35; cursor: default }
+button.main { background: var(--ink); color: light-dark(#fff, #0b0d10); font-weight: 600 }
+button.main:hover:not(:disabled) { background: var(--ink); opacity: .86 }
+button.quiet { background: none; color: var(--soft) }
+button.quiet:hover:not(:disabled) { color: var(--ink); background: var(--veil) }
+button.bad { color: var(--bad) }
+:focus-visible { outline: 2px solid var(--ai); outline-offset: 3px }
+input, textarea, select { background: var(--veil); border: 0; border-radius: 14px; padding: 10px 14px; width: 100%; min-width: 0 }
+select option { background: var(--solid) }
 ::placeholder { color: var(--soft); opacity: 1 }
-label { display: grid; gap: 4px; font-size: 13px; color: var(--soft) }
-label > :is(input, select, textarea) { color: var(--ink); font-size: 15px }
-input[type=checkbox] { width: 17px; height: 17px; margin: 0; flex: none; accent-color: var(--ink) }
+svg.i { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; flex: none }
+.soft { color: var(--soft) }
+.small { font-size: 13px; line-height: 1.45 }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
-.row > label { flex: 1 1 110px }
-.soft { color: var(--soft); font-size: 13.5px }
-.grow { flex: 1 }
-.dot { width: 10px; height: 10px; border-radius: 3px; background: var(--tint); flex: none; display: inline-block; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .18) }
+.grow { flex: 1; min-width: 0 }
 
-/* Top bar */
-body > header { display: flex; gap: 6px 18px; align-items: center; padding: 10px 20px; flex-wrap: wrap }
-nav { display: flex; gap: 2px; font-family: var(--head) }
-nav button { border: 0; background: none; color: var(--soft); padding: 6px 11px; font-size: 16px }
-nav button[aria-current=page] { color: var(--ink); background: var(--pane) }
+/* ---- Top: nothing but what is going on ---- */
+#top { position: fixed; inset: 0 0 auto; z-index: 3; display: flex; align-items: center; gap: 4px; padding: 20px 28px; pointer-events: none }
+#top > * { pointer-events: auto }
+#top h1 { font-size: 17px; margin-right: 18px }
+#filters { display: flex; gap: 2px; flex-wrap: wrap }
+#filters button { background: none; padding: 5px 11px; color: var(--soft); font-size: 14px }
+#filters button:hover { background: var(--veil) }
+#filters b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; margin-right: 4px }
+#filters [data-k=working] b { color: var(--ai) } #filters [data-k=waiting] b { color: var(--you) } #filters [data-k=trouble] b { color: var(--bad) }
+.icon { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; background: none; color: var(--soft) }
+.icon:hover:not(:disabled), .icon[aria-pressed=true] { color: var(--ink); background: var(--veil) }
 
-/* The bench: phones on the left, the chosen one in the middle, what the AI does on the right */
-main { min-height: 0; padding: 0 20px; display: grid; gap: 14px }
-[data-view=stage] main { grid-template-columns: 196px minmax(480px, 1fr) minmax(300px, 400px) }
-main > * { min-height: 0; min-width: 0; overflow: auto; scrollbar-width: thin }
-[data-view=wall] :is(#stage, #log), [data-view=runs] :is(#stage, #log, #rack), [data-view=guide] :is(#stage, #log, #rack) { display: none }
-:is([data-view=runs], [data-view=guide]) #composer { display: none }
-body:not([data-view=runs]) #runs, body:not([data-view=guide]) #guide { display: none }
+/* ---- The wall ---- */
+#wall { position: fixed; inset: 0; overflow: hidden auto; scrollbar-width: none }
+#wall.far { overflow-y: auto }
+.phone { position: absolute; left: 0; top: 0; width: var(--w); transition: transform .65s var(--ease), width .65s var(--ease), opacity .4s var(--ease) }
+.phone.off { opacity: 0; pointer-events: none }
+.aura { position: absolute; left: -16%; top: -7%; width: 132%; height: calc(var(--w) / var(--ar) * 1.14); filter: blur(calc(var(--w) * .13)) saturate(1.5); opacity: .42; pointer-events: none; transition: opacity .6s var(--ease) }
+.glass { position: relative; width: 100%; aspect-ratio: var(--ar); border-radius: calc(var(--w) * .135); background: #000; cursor: pointer; touch-action: none; user-select: none;
+  box-shadow: 0 0 0 calc(var(--w) * .024) #08090b, 0 0 0 calc(var(--w) * .024 + 1px) light-dark(rgb(15 17 21 / .5), rgb(255 255 255 / .22)), 0 calc(var(--w) * .12) calc(var(--w) * .22) calc(var(--w) * -.1) rgb(0 0 0 / .55);
+  transition: transform .35s var(--ease), box-shadow .35s var(--ease) }
+.phone.button .glass { border-radius: calc(var(--w) * .045) }
+.glass > :is(img, iframe) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border: 0; border-radius: inherit; pointer-events: none; display: block }
+.glass > iframe { pointer-events: auto }
+.glass > .live { opacity: 0; transition: opacity .3s }
+.glass > .live.on { opacity: 1 }
+.glass:active { transform: scale(.985) }
+.controlling .glass:active { transform: none }
+.controlling .glass { cursor: none }
+.phone.picked .glass { box-shadow: 0 0 0 calc(var(--w) * .024) #08090b, 0 0 0 calc(var(--w) * .024 + 3px) light-dark(#e8eaee, #0b0d10), 0 0 0 calc(var(--w) * .024 + 5.5px) var(--ink), 0 calc(var(--w) * .12) calc(var(--w) * .22) calc(var(--w) * -.1) rgb(0 0 0 / .55) }
+.choosing .phone:not(.picked) { opacity: .42 }
+.choosing .phone:not(.picked):hover { opacity: .8 }
+.phone[data-s=asleep] .aura { opacity: 0 }
+.phone[data-s=waiting] .aura { opacity: 1; background: var(--you); border-radius: 30% }
+.veil { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 12%; text-align: center; color: #aab2bd; font-size: clamp(11px, calc(var(--w) * .062), 15px); line-height: 1.4; border-radius: inherit }
+.veil { pointer-events: none }
+.veil button { pointer-events: auto;  background: rgb(255 255 255 / .16); color: #fff; white-space: normal; font-size: inherit; padding: 9px 16px; border-radius: 18px }
+.tag { text-align: center; padding-top: calc(var(--w) * .024 + 13px); display: grid; gap: 1px; width: 100% }
+.tag b { font-weight: 600; font-size: 14px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 6px }
+.tag b[contenteditable]:focus { outline: 2px solid var(--ai); text-overflow: clip }
+.tag span { color: var(--soft); font-size: 12.5px; line-height: 1.35; height: 2.7em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical }
+.phone[data-s=working] .tag span { color: var(--ai) } .phone[data-s=waiting] .tag span { color: var(--you) } .phone[data-s=trouble] .tag span { color: var(--bad) }
+.dense .tag span { display: none }
+.dense .tag { padding-top: 8px } .dense .tag b { font-size: 12.5px; font-weight: 500 }
 
-#phones { display: grid; gap: 6px; align-content: start }
-.phone { position: relative; border-radius: 14px; display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 0 11px; padding: 8px; align-items: center }
-.phone[data-open] { background: var(--pane) }
-.phone:hover { background: var(--pane) }
-.screen { grid-row: 1 / 3; width: 100%; aspect-ratio: 9 / 18; padding: 0; overflow: hidden; border-radius: 9px; border: 3px solid var(--tint); background: #0d0b13; display: grid; place-items: center }
-.screen::after { content: ""; position: absolute; inset: 0; border-radius: 14px }  /* the whole card opens the phone */
-.screen img { width: 100%; height: 100%; object-fit: cover; display: block }
-.screen span { display: none }
-.phone label { position: relative; z-index: 1; display: flex; gap: 7px; align-items: center; color: var(--ink); font: 600 15px/1.25 var(--head); align-self: end; justify-self: start; max-width: 100%; cursor: pointer }
-.phone label span { overflow: hidden; text-overflow: ellipsis }
-.doing { align-self: start; font-size: 13px; line-height: 1.35; color: var(--soft); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden }
-.phone[data-run=running] .doing { color: var(--go) }
-.phone[data-status=error] .doing { color: var(--stop) }
-.phone:is([data-run=waiting], [data-status=needs_action]) { background: var(--call); --soft: #4a4030; --ink: var(--call-ink) }
+.finger { position: absolute; width: calc(var(--w) * .15); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(rgb(255 255 255 / .55), rgb(255 255 255 / .18)); box-shadow: 0 0 0 1.5px #fff, 0 2px 14px rgb(0 0 0 / .45); opacity: 0; scale: 1.5; pointer-events: none; transition: opacity .3s var(--ease), scale .3s var(--ease) }
+.finger.on { opacity: 1; scale: 1; transition-duration: .08s }
+.finger.near { opacity: .55; scale: 1.1; transition-duration: .08s }
+.finger.ai { animation: touch 2.2s var(--ease); background: radial-gradient(rgb(124 196 255 / .6), rgb(124 196 255 / .12)); box-shadow: 0 0 0 2px #7cc4ff, 0 0 24px 4px rgb(124 196 255 / .55) }
+@keyframes touch { 0% { opacity: 0; scale: 3 } 18%, 70% { opacity: 1; scale: 1 } 100% { opacity: 0; scale: 1 } }
+#lasso { position: fixed; border: 1px solid var(--ink); background: var(--veil); border-radius: 8px; pointer-events: none; z-index: 2 }
 
-[data-view=wall] #phones { grid-template-columns: repeat(auto-fill, minmax(var(--size, 190px), 1fr)); gap: 14px; padding: 4px 0 16px }
-[data-view=wall] .phone { grid-template-columns: minmax(0, 1fr); gap: 7px; align-content: start }
-[data-view=wall] .screen { grid-row: auto; aspect-ratio: 9 / 19.5; border-width: 5px; border-radius: 20px }
-[data-view=wall] .phone label { align-self: auto }
+/* ---- The island: every control there is ---- */
+#island { position: fixed; z-index: 4; bottom: 22px; left: calc((100vw - var(--side, 0px)) / 2); translate: -50% 0; width: min(1100px, calc(100vw - var(--side, 0px) - 32px)); background: var(--glass); backdrop-filter: blur(34px) saturate(1.7); border-radius: 32px; padding: 10px;
+  box-shadow: inset 0 1px 0 var(--lit), 0 0 0 1px var(--edge), 0 26px 60px -18px rgb(0 0 0 / .5); transition: left .55s var(--ease), width .55s var(--ease) }
+#say { display: flex; gap: 8px; align-items: end }
+#say textarea { background: none; resize: none; field-sizing: content; min-height: 46px; max-height: 24dvh; padding: 11px 8px; font-size: 17px; line-height: 24px; letter-spacing: -.008em; outline: 0 }
+#who { height: 46px; padding: 0 16px 0 14px; display: flex; align-items: center; gap: 9px; font-weight: 600; max-width: 230px }
+#who span { overflow: hidden; text-overflow: ellipsis }
+#run { height: 46px; padding: 0 6px 0 20px; display: flex; align-items: center; gap: 12px }
+#run i { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: light-dark(rgb(255 255 255 / .18), rgb(11 13 16 / .1)); transition: transform .3s var(--ease) }
+#run:hover:not(:disabled) i { transform: translateY(-2px) }
+#tools { display: flex; align-items: center; gap: 2px; padding-top: 6px }
+#tools button { display: flex; align-items: center; gap: 7px; padding: 7px 11px; background: none; color: var(--soft); font-size: 14px }
+#tools button:hover { color: var(--ink); background: var(--veil) }
+#tools button[aria-expanded=true], #tools button[aria-pressed=true] { color: light-dark(#fff, #0b0d10); background: var(--ink) }
+#tools select { width: auto; max-width: 210px; field-sizing: content; background: none; appearance: none; padding: 7px 10px; font-size: 13.5px; color: var(--soft); border-radius: 99px; cursor: pointer; text-overflow: ellipsis }
+#tools select:hover { color: var(--ink); background: var(--veil) }
+.fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .45s var(--ease) }
+.fold.open { grid-template-rows: 1fr }
+.fold > div { overflow: hidden; min-height: 0; opacity: 0; transition: opacity .3s var(--ease) }
+.fold.open > div { opacity: 1 }
+#tray > div > div { padding: 10px 10px 16px; display: grid; gap: 14px; max-height: min(440px, 52dvh); overflow: auto; scrollbar-width: thin }
+.apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px }
+.apps button { background: none; border-radius: 20px; padding: 10px 4px 8px; display: grid; justify-items: center; gap: 7px; font-size: 12px; line-height: 1.25; white-space: normal; color: var(--ink) }
+.apps button:hover { background: var(--veil) }
+.apps .pic { width: 54px; height: 54px; border-radius: 13px; background: var(--veil2); display: grid; place-items: center; font-size: 22px; font-weight: 600; color: var(--soft); overflow: hidden }
+.apps img { width: 100%; height: 100%; display: block }
+.apps span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere }
+.list { display: grid; gap: 4px }
+.list > * { display: flex; align-items: center; gap: 4px }
+.list button.grow { text-align: left; white-space: normal; border-radius: 16px; padding: 11px 16px }
+.ask { display: flex; gap: 10px 18px; align-items: center; padding: 12px 10px 12px 14px; border-radius: 22px; background: light-dark(rgb(255 178 46 / .22), rgb(255 190 77 / .13)); margin-bottom: 8px }
+.ask p { overflow-wrap: anywhere; white-space: pre-wrap }
+.ask form { display: flex; gap: 6px }
 
-/* The phone on the stage, in its own finish */
-#stage { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 210px; gap: 16px; overflow: visible }
-#live { container-type: size; width: 100%; height: 100%; display: grid; place-items: center }
-.body { position: relative; background: var(--tint); padding: 9px; border-radius: 36px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .35), inset 0 0 0 2px rgb(0 0 0 / .14), 0 18px 34px -18px rgb(20 12 40 / .55) }
-.glass { position: relative; border-radius: 28px; overflow: hidden; background: #0d0b13 }
-.glass > img { display: block; max-height: calc(100cqh - 20px); max-width: calc(100cqw - 20px); min-width: 120px; min-height: 240px; touch-action: none; user-select: none; cursor: pointer }
-.glass > iframe { display: block; border: 0; height: calc(100cqh - 20px); width: min(calc(100cqw - 20px), 60cqh) }
-.off { width: min(270px, 80cqw); height: min(540px, calc(100cqh - 20px)); display: grid; gap: 14px; align-content: center; justify-items: center; text-align: center; padding: 22px; color: #d9d4e6 }
-.off button { white-space: normal; color: var(--ink) }
+/* ---- Activity ---- */
+#side { position: fixed; z-index: 3; inset: 76px 20px 22px auto; width: 392px; background: var(--glass); backdrop-filter: blur(34px) saturate(1.7); border-radius: 30px; box-shadow: inset 0 1px 0 var(--lit), 0 0 0 1px var(--edge), 0 26px 60px -18px rgb(0 0 0 / .45); overflow: auto; scrollbar-width: thin; padding: 22px; transition: transform .55s var(--ease), opacity .4s var(--ease), visibility .55s }
+#side.shut { transform: translateX(calc(100% + 30px)); opacity: 0; visibility: hidden }
+#side > div { display: grid; gap: 30px }
+.batch { display: grid; gap: 12px }
+.batch h2 { font-size: 17px; overflow-wrap: anywhere }
+.res { display: grid; gap: 4px; padding: 10px 14px; border-radius: 18px; background: var(--veil); overflow-wrap: anywhere }
+.res summary { list-style: none; cursor: pointer; display: grid; gap: 2px }
+.res summary::-webkit-details-marker { display: none }
+.res .name { display: flex; justify-content: space-between; gap: 10px; font-weight: 600; font-size: 14px }
+.res em { font-style: normal; font-weight: 500; font-size: 13px; color: var(--soft) }
+.res [data-s=done] { color: var(--ok) } .res [data-s=running] { color: var(--ai) } .res :is([data-s=waiting], [data-s=paused]) { color: var(--you) } .res [data-s=failed] { color: var(--bad) }
+.steps { list-style: none; padding: 10px 0 2px; display: grid; gap: 11px; font-size: 13.5px; line-height: 1.45 }
+.steps li { display: grid; grid-template-columns: 24px minmax(0, 1fr) }
+.steps li > span { color: var(--soft); font-variant-numeric: tabular-nums }
+.steps small { display: block; font-size: 12.5px; color: var(--soft) }
 
-/* Where the AI touched */
-#mark { position: absolute; inset: 0; pointer-events: none }
-#mark i { position: absolute; width: 38px; height: 38px; margin: -19px; border-radius: 50%; border: 3px solid var(--touch); background: rgb(255 90 54 / .28); box-shadow: 0 0 0 2px rgb(255 255 255 / .75) }
-#mark svg { position: absolute; inset: 0; width: 100%; height: 100% }
-#mark line { stroke: var(--touch); stroke-width: 5; stroke-linecap: round; vector-effect: non-scaling-stroke }
-#mark.new i { animation: land .5s cubic-bezier(.2, .9, .3, 1) }
-@keyframes land { from { transform: scale(2.6); opacity: 0 } }
-@media (prefers-reduced-motion: reduce) { #mark.new i { animation: none } }
-
-#tools { display: grid; gap: 18px; align-content: safe center; min-height: 0; overflow: auto; scrollbar-width: thin; padding: 3px }
-#tools > * { display: grid; gap: 6px }
-#tools label { font-family: var(--head); font-size: 14px }
-#tools button { white-space: normal }
-
-/* What the AI is doing */
-#log { background: var(--pane); border-radius: 16px; padding: 16px 18px; display: grid; gap: 20px; align-content: start }
-.run { display: grid; gap: 8px }
-.run + .run { border-top: 1px solid var(--line); padding-top: 16px }
-.run p, .question { overflow-wrap: anywhere; white-space: pre-wrap }
-.answer { font-size: 16px }
-.state { font: 600 14px var(--head) }
-.state:is([data-s=done], [data-s=running]) { color: var(--go) }
-.state[data-s=failed] { color: var(--stop) }
-.steps { list-style: none; padding: 0; display: grid }
-.steps li { display: grid; grid-template-columns: 26px minmax(0, 1fr); padding: 7px 6px; border-radius: 9px; overflow-wrap: anywhere }
-.steps li > b { font: 600 14px/1.6 var(--head); color: var(--soft) }
-.steps li[tabindex] { cursor: help }
-.steps li[tabindex]:is(:hover, :focus-visible) { background: var(--field) }
-.steps li[tabindex] .did::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--touch); margin-right: 6px }
-.did { display: block; color: var(--soft); font-size: 13.5px }
-.did.bad { color: var(--stop) }
-.ideas { display: grid; gap: 6px; justify-items: stretch }
-.ideas button { white-space: normal; text-align: left }
-.ideas .row { flex-wrap: nowrap }
-
-/* All tasks */
-#runs { padding-bottom: 16px }
-#runs > div { display: grid; gap: 6px; max-width: 920px; margin-inline: auto }
-.item { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 4px 18px; background: var(--pane); border-radius: 12px; padding: 12px 16px; align-items: start }
-.item > div { display: grid; gap: 4px }
-
-/* Needs you, and the command line at the bottom */
-.ask { display: flex; gap: 8px 16px; align-items: center; flex-wrap: wrap }
-.ask > :first-child { flex: 1 1 220px }
-#waiting { margin: 12px 20px 0; background: var(--call); color: var(--call-ink); border-radius: 14px; padding: 10px 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 10px 32px; max-height: 26dvh; overflow: auto; --ink: var(--call-ink); --bg: #fff; --field: #fff; --line: #b99a35; --stop: #8f1a13; --go: #1d1929 }
-#composer { margin: 12px 20px 16px; background: var(--pane); border-radius: 16px; padding: 12px; display: grid; gap: 10px }
-#composer .line { display: flex; gap: 10px; align-items: end }
-#task { resize: none; field-sizing: content; min-height: 44px; max-height: 26dvh; padding: 10px 12px; font-size: 16px }
-#start { min-height: 44px; padding-inline: 24px }
-#composer .row { gap: 8px 16px; font-size: 14px }
-#composer label { display: flex; align-items: center; flex: none; gap: 7px; font-size: 14px }
-#composer label > * { width: auto; font-size: 14px; padding-block: 4px }
-#provider { max-width: 230px }
-#targets { display: flex; gap: 6px 12px; flex-wrap: wrap; align-items: center }
-#targets span { display: inline-flex; gap: 6px; align-items: center }
-
-dialog, #ideas { border: 1px solid var(--line); border-radius: 16px; background: var(--pane); color: var(--ink); padding: 18px }
-dialog { width: min(620px, calc(100vw - 32px)); max-height: calc(100dvh - 32px) }
-dialog::backdrop { background: rgb(12 8 22 / .55) }
-dialog > header { display: flex; gap: 10px; align-items: center; margin-bottom: 16px }
-dialog > .body { all: unset; display: grid; gap: 14px }
-#ideas { width: min(560px, calc(100vw - 32px)); inset: auto; margin: auto; max-height: 70dvh; overflow: auto }
-#ideas:popover-open { display: grid; gap: 12px; position: fixed; bottom: 150px; left: 20px }
-#toast { position: fixed; inset: auto auto 18px 50%; translate: -50% 0; background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; max-width: min(620px, 90vw); margin: 0; border: 0 }
-#notice { background: var(--pane); border-radius: 14px; padding: 16px; display: grid; gap: 6px }
-
-/* Guide */
-#guide > div { max-width: 780px; margin-inline: auto; padding: 12px 0 40px; display: grid; gap: 34px }
-#guide section { display: grid; gap: 12px }
-#guide h2 { font-size: 24px }
-#guide h3 { font-size: 17px; margin-top: 6px }
-#guide :is(ul, ol) { padding-left: 22px; display: grid; gap: 7px }
-#guide .first { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; counter-reset: n }
-#guide .first li { counter-increment: n; background: var(--pane); border-radius: 14px; padding: 14px 16px }
-#guide .first li::before { content: counter(n); font: 600 26px/1.2 var(--head); display: block; color: var(--soft) }
-.table { overflow-x: auto }
-table { border-collapse: collapse; width: 100%; background: var(--pane); border-radius: 14px; overflow: hidden }
-th, td { text-align: left; padding: 9px 14px; border-top: 1px solid var(--line); vertical-align: top }
-tr:first-child > * { border-top: 0 }
-th { font: 600 14px var(--head); color: var(--soft) }
-td.no { color: var(--stop) }
-pre { margin: 0; background: #14111c; color: #eeebf6; border-radius: 12px; padding: 14px 16px; overflow-x: auto; font: 13.5px/1.6 "Cascadia Mono", Consolas, monospace }
+/* ---- Sheets ---- */
+dialog { border: 0; border-radius: 32px; background: var(--solid); color: var(--ink); padding: 0; width: min(760px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); box-shadow: 0 0 0 1px var(--edge), 0 40px 100px -20px rgb(0 0 0 / .6); scrollbar-width: thin }
+dialog[open] { animation: rise .45s var(--ease) }
+@keyframes rise { from { opacity: 0; transform: translateY(26px) scale(.98) } }
+dialog::backdrop { background: light-dark(rgb(15 17 21 / .28), rgb(0 0 0 / .55)); backdrop-filter: blur(6px) }
+dialog > header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 22px 24px 14px 32px; background: var(--solid) }
+dialog h1 { font-size: 24px; letter-spacing: -.02em }
+#models .cols { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 28px; padding: 6px 32px 32px }
+#models h3 { font-size: 13px; font-weight: 500; color: var(--soft); margin: 14px 0 6px; letter-spacing: 0 }
+#plist, #presets { display: grid; gap: 4px }
+#plist button, #presets button { text-align: left; border-radius: 14px; white-space: normal; line-height: 1.3; padding: 10px 14px }
+#presets button { background: none; color: var(--soft); padding-block: 7px }
+#plist button[aria-pressed=true], #presets button[aria-pressed=true] { background: var(--ink); color: light-dark(#fff, #0b0d10) }
+#pform { display: grid; gap: 14px; align-content: start }
+#pform label { display: grid; gap: 5px; font-size: 13px; color: var(--soft) }
+#pform :is(input, select) { color: var(--ink); font-size: 15px }
+#pform .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
+#guide .text { padding: 4px 32px 40px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 38px }
+#guide section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; line-height: 1.6 }
+#guide h2 { font-size: 21px; letter-spacing: -.018em }
+#guide h3 { font-size: 15px; margin-top: 8px; letter-spacing: 0 }
+#guide ul { padding-left: 20px; display: grid; gap: 6px }
+#guide kbd { font: inherit; font-size: 13px; background: var(--veil2); border-radius: 7px; padding: 2px 8px }
+#guide table { width: 100%; border-collapse: collapse; font-size: 14px }
+#guide :is(th, td) { text-align: left; padding: 10px 12px 10px 0; font-weight: 400; vertical-align: top }
+#guide th { color: var(--soft); font-size: 13px } #guide tr + tr { border-top: 1px solid var(--edge) }
 .code { position: relative }
-.code button { position: absolute; top: 8px; right: 8px; color: #eeebf6; background: #262134; border-color: #4a4260; padding: 3px 10px; font-size: 13px }
-code { font-family: "Cascadia Mono", Consolas, monospace; font-size: .92em }
-a { color: inherit; text-underline-offset: 3px }
-html[lang=pl] [data-l=en], html[lang=en] [data-l=pl] { display: none }
+.code button { position: absolute; top: 10px; right: 10px; font-size: 13px; padding: 5px 12px; color: #dfe4ea; background: rgb(255 255 255 / .12) }
+pre { margin: 0; background: #0b0d10; color: #dfe4ea; border-radius: 18px; padding: 18px 20px; overflow-x: auto; font: 13px/1.65 "Cascadia Mono", ui-monospace, Consolas, monospace }
+code { font: .9em "Cascadia Mono", ui-monospace, Consolas, monospace }
+html[lang=pl] [data-l=en], html[lang=en] [data-l=pl] { display: none !important }
 
-@media (max-width: 1080px) {
-  [data-view=stage] main { grid-template-columns: 74px minmax(400px, 1fr) minmax(250px, 320px) }
-  #stage { grid-template-columns: minmax(0, 1fr) 160px }
-  [data-view=stage] .phone { grid-template-columns: 58px }
-  [data-view=stage] .screen { grid-row: auto }
-  [data-view=stage] .phone :is(label span, .doing) { display: none }
+#none { position: fixed; inset: 0 0 150px; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; padding: 30px }
+#none i { width: 104px; aspect-ratio: .47; border-radius: 17px; border: 1.5px dashed var(--soft); margin-bottom: 12px }
+#none h2 { font-size: 26px; letter-spacing: -.02em } #none p { max-width: 420px; color: var(--soft) }
+#toast { position: fixed; inset: auto auto 210px 50%; translate: -50% 0; margin: 0; border: 0; border-radius: 99px; background: var(--ink); color: light-dark(#fff, #0b0d10); padding: 11px 20px; max-width: min(560px, 90vw) }
+
+@media (max-width: 900px) {
+  #tools button span { display: none } #tools button { padding: 9px }
+  #side { width: min(392px, calc(100vw - 40px)) }
 }
-@media (max-width: 760px) {
-  body { height: auto; min-height: 100dvh; grid-template-rows: auto 1fr auto auto }
-  body > header, main { padding-inline: 12px }
-  [data-view=stage] main { grid-template-columns: minmax(0, 1fr) }
-  [data-view=stage] #phones { grid-auto-flow: column; grid-template-columns: none; justify-content: start }
-  main > * { overflow: visible }
-  #rack { overflow-x: auto }
-  #stage { grid-template: 76dvh auto / minmax(0, 1fr) }
-  #waiting, #composer { margin-inline: 12px }
-  .item { grid-template-columns: minmax(0, 1fr) }
+@media (max-width: 640px) {
+  #top { padding: 12px 14px } #top h1 { display: none } #filters button:nth-child(n + 3) { display: none }
+  #who span, #run span { display: none } #run { padding: 0 6px } #who { padding: 0 14px }
+  #tools { overflow-x: auto } #tools select { max-width: 110px }
+  .ask { flex-wrap: wrap }
+  #models .cols { grid-template-columns: minmax(0, 1fr); padding-inline: 20px } #guide .text { padding-inline: 20px }
 }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition-duration: .01s !important; animation-duration: .01s !important } .finger.ai { animation-duration: 2.2s !important; } }
+@media (prefers-reduced-transparency: reduce) { #island, #side { background: var(--solid); backdrop-filter: none } }
 </style>
 </head>
-<body data-view="stage">
-<header>
-  <h1>iPhone Fleet</h1>
-  <nav>
-    <button data-v="stage" data-t="v_stage"></button><button data-v="wall" data-t="v_wall"></button><button data-v="runs" data-t="v_runs"></button><button data-v="guide" data-t="v_guide"></button>
-  </nav>
-  <span id="count" class="soft grow" role="status"></span>
-  <input id="size" type="range" min="90" max="340" step="10" data-label="size" style="width:110px;padding:0;accent-color:var(--ink)">
-  <button id="lang" class="plain"></button>
-  <button id="opensettings" data-t="providers"></button>
-  <button id="stopall" class="stop" data-t="stopAll"></button>
+<body>
+<svg hidden><defs>
+  <symbol id="hand" viewBox="0 0 20 20"><path d="M7.5 10V4.2a1.3 1.3 0 0 1 2.6 0V9m0-.6a1.3 1.3 0 0 1 2.5 0v1m0-.3a1.2 1.2 0 0 1 2.4.2v3.2c0 3-1.8 5-4.6 5-2.2 0-3.4-.9-4.5-2.7L4 11.8c-.8-1.300.9-2.400 1.900-1.400l1.600 1.600"/></symbol>
+  <symbol id="home" viewBox="0 0 20 20"><rect x="5" y="2" width="10" height="16" rx="2.6"/><path d="M8.300 15.300h3.400"/></symbol>
+  <symbol id="apps" viewBox="0 0 20 20"><rect x="3" y="3" width="5.600" height="5.600" rx="1.700"/><rect x="11.400" y="3" width="5.600" height="5.600" rx="1.700"/><rect x="3" y="11.400" width="5.600" height="5.600" rx="1.700"/><rect x="11.400" y="11.400" width="5.600" height="5.600" rx="1.700"/></symbol>
+  <symbol id="text" viewBox="0 0 20 20"><path d="M4 5.500V4h12v1.500M10 4v12M7.800 16h4.400"/></symbol>
+  <symbol id="place" viewBox="0 0 20 20"><path d="M10 17.500s5.500-4.800 5.500-9a5.500 5.500 0 0 0-11 0c0 4.200 5.500 9 5.500 9Z"/><circle cx="10" cy="8.400" r="1.900"/></symbol>
+  <symbol id="lock" viewBox="0 0 20 20"><rect x="4.500" y="9" width="11" height="8" rx="2.200"/><path d="M7 9V6.500a3 3 0 0 1 6 0V9"/></symbol>
+  <symbol id="star" viewBox="0 0 20 20"><path d="M6 3h8a1 1 0 0 1 1 1v13l-5-3.500L5 17V4a1 1 0 0 1 1-1Z"/></symbol>
+  <symbol id="up" viewBox="0 0 20 20"><path d="M10 16V4.500M5.200 9.200 10 4.400l4.800 4.800"/></symbol>
+  <symbol id="stop" viewBox="0 0 20 20"><rect x="5.500" y="5.500" width="9" height="9" rx="2"/></symbol>
+  <symbol id="list" viewBox="0 0 20 20"><path d="M3 10h3l2.200-5.500 3.600 11L14 10h3"/></symbol>
+  <symbol id="chip" viewBox="0 0 20 20"><rect x="5" y="5" width="10" height="10" rx="2.600"/><path d="M8 2.500V5m4-2.500V5M8 15v2.500m4-2.500v2.500M2.500 8H5m-2.500 4H5m10-4h2.500M15 12h2.500"/></symbol>
+  <symbol id="help" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.300"/><path d="M8 8a2 2 0 1 1 2.900 1.800c-.6.300-.9.700-.9 1.400M10 13.700v.1"/></symbol>
+  <symbol id="x" viewBox="0 0 20 20"><path d="m5.500 5.500 9 9m0-9-9 9"/></symbol>
+  <symbol id="many" viewBox="0 0 20 20"><rect x="7.500" y="3" width="7.500" height="13" rx="2"/><path d="M5 5v9.500A2.500 2.500 0 0 0 7.500 17"/></symbol>
+</defs></svg>
+
+<div id="wall"></div>
+<div id="none" hidden></div>
+<header id="top">
+  <h1>Fleet</h1>
+  <div id="filters"></div>
+  <span class="grow"></span>
+  <button id="stopall" class="bad" data-t="stopAll" hidden></button>
+  <button class="icon" id="openside" data-tip="activity" aria-pressed="false"><svg class="i"><use href="#list"/></svg></button>
+  <button class="icon" id="openmodels" data-tip="models"><svg class="i"><use href="#chip"/></svg></button>
+  <button class="icon" id="openguide" data-tip="guide"><svg class="i"><use href="#help"/></svg></button>
+  <button class="icon" id="lang"></button>
 </header>
 
-<main>
-  <div id="rack"><div id="notice" hidden></div><div id="phones"></div></div>
-  <div id="stage">
-    <div id="live"></div>
-    <div id="tools">
-      <div><button data-b="home" data-t="home"></button><button data-b="lock" data-t="lock"></button></div>
-      <form id="typing"><label><span data-t="typeHint"></span><input id="text" autocomplete="off"></label><button data-t="send"></button></form>
-      <form id="opener"><label><span data-t="appHint"></span><input id="app" list="applist" autocomplete="off"></label><datalist id="applist"></datalist><button data-t="openApp"></button></form>
-      <form id="gps"><label><span data-t="gps"></span><input id="place" placeholder="52.2297, 21.0122" autocomplete="off"></label><button data-t="gpsSet"></button><button type="button" id="gpsreset" data-t="gpsReset"></button></form>
-    </div>
-  </div>
-  <div id="log"></div>
-  <div id="runs"><div></div></div>
-  <div id="guide"><div>
-<section><h2 data-t="yours"></h2><div id="can" class="table"></div></section>
-<div data-l="pl" style="display:contents">
-<section><h2>Pierwsze zadanie</h2>
-<ol class="first">
-<li><h3>Podłącz iPhone'a</h3><p class="soft">Kablem, odblokowanego. Stuknij Zaufaj. O tryb dewelopera panel poprosi sam.</p></li>
-<li><h3>Dodaj model AI</h3><p class="soft">Przycisk Modele AI u góry. „Sprawdź” pokaże, czy model widzi ekran i trafia w przycisk.</p></li>
-<li><h3>Napisz, co zrobić</h3><p class="soft">Na dole, zwykłymi słowami. Zaznacz kilka telefonów, a zadanie pójdzie na wszystkie.</p></li>
-</ol></section>
-<section><h2>Która wersja iOS co potrafi</h2><ul><li><b>iOS 17.4 i nowszy:</b> wszystko, bez instalowania czegokolwiek na telefonie.</li>
-<li><b>iOS 15 i 16:</b> podgląd, otwieranie aplikacji i lokalizacja. Stukanie i pisanie wymagają aplikacji WebDriverAgent podpisanej kontem Apple.</li></ul></section>
-<section><h2>Co umie AI</h2>
-<ul><li>Ogląda ekran i decyduje o następnym kroku. Stuka, przewija, pisze z polskimi znakami i otwiera aplikacje.</li>
-<li>Odczytuje informacje i podaje je jako wynik zadania.</li>
-<li>Pyta Cię, gdy brakuje mu danych albo gdy krok uzna za ryzykowny.</li>
-<li>Każdy krok to jedno zapytanie do modelu, zwykle kilka do kilkunastu sekund. Długie zadania trwają więc minuty.</li></ul>
-<h3>Czego nie zrobi</h3>
-<ul><li>Nie odblokuje telefonu z kodem, Face ID ani Touch ID. Odblokuj go i ustaw autoblokadę na Nigdy.</li>
-<li>Nie słyszy dźwięku. Widzi tylko ekran.</li>
-<li>Może się pomylić. Ważne rzeczy sprawdzaj sam.</li></ul></section>
-<section><h2>Jak trzymać kontrolę</h2>
-<ul><li><b>Pytaj mnie przed każdym krokiem</b> daje pełną kontrolę. „Przed ryzykownym” polega na ocenie modelu.</li>
-<li>Czerwona kropka na telefonie pokazuje, gdzie AI stuknęło. Najedź na krok po prawej, żeby zobaczyć jego miejsce.</li>
-<li>W obraz telefonu możesz klikać i przeciągać jak palcem. Najpierw wstrzymaj zadanie.</li></ul></section>
-<section><h2>Własne programy</h2>
-<p>Są trzy sposoby, od najprostszego.</p>
-<h3>Gotowe zadania</h3><p>Napisz polecenie i zapisz je w „Gotowe zadania”. Programowanie nie jest potrzebne.</p>
-<h3>Skrypt w Pythonie</h3><p>Skrypt może sterować telefonem krok po kroku, bez AI i bez kosztów, albo zlecać zadania AI. Panel musi być uruchomiony. Dłuższy przykład jest w pliku <code>examples/own_script.py</code>.</p>
-<pre>
-import json
-from urllib.request import Request, urlopen
+<aside id="side" class="shut"><div></div></aside>
 
-def call(path, body=None):
-    data = json.dumps(body).encode() if body else None
-    return json.load(urlopen(Request("PANEL/api" + path, data)))
-
-phone = call("/state")["devices"][0]["udid"]
-call(f"/devices/{phone}/act", {"action": "open_app", "app": "Notatki"})
-call(f"/devices/{phone}/act", {"action": "tap", "x": 0.5, "y": 0.3})
-</pre>
-<p>Miejsce na ekranie podajesz ułamkiem: 0.5 i 0.5 to środek. Dostępne akcje: <code>tap</code>, <code>double_tap</code>, <code>long_press</code>, <code>swipe</code>, <code>scroll</code>, <code>type</code>, <code>key</code>, <code>button</code>, <code>open_app</code>, <code>set_location</code>, <code>reset_location</code>.</p>
-<h3>Claude Code i inni agenci</h3><p>Agent może sam obsługiwać telefony jako narzędzie. Przy takim sterowaniu zgody z panelu nie obowiązują.</p>
-<pre>
-claude mcp add iphone-fleet -- iphone-fleet mcp
-</pre></section>
-<section><h2>Modele, także bez ograniczeń</h2>
-<p>Program nie narzuca modelu. Zadziała każdy, który widzi obrazy i jest dostępny przez Ollamę, LM Studio albo adres zgodny z OpenAI. Dotyczy to też modeli bez wbudowanych odmów („uncensored”, „abliterated”).</p>
-<pre>
-ollama pull huihui_ai/qwen3-vl-abliterated:8b
-</pre>
-<ul><li>To przykład takiego modelu, ok. 6 GB do pobrania. Potem: Modele AI, Ollama, wpisz jego nazwę i kliknij „Sprawdź”.</li>
-<li>Małe modele często nie trafiają w przyciski. Jeśli test się nie uda, wybierz większy.</li>
-<li>Taki model rzadziej ostrzeże przed ryzykownym krokiem. Ustaw „Pytaj mnie przed każdym krokiem”.</li>
-<li>Za to, co zrobi na telefonie, odpowiadasz Ty. Regulaminy aplikacji nadal obowiązują.</li></ul></section>
-<section><h2>Prywatność</h2>
-<ul><li>Model lokalny: zrzuty ekranu zostają na tym komputerze.</li><li>Model w chmurze: dostawca widzi zrzut z każdego kroku.</li>
-<li>Panel działa tylko na tym komputerze i nie ma hasła. Nie wystawiaj go do internetu.</li></ul></section>
-</div>
-<div data-l="en" style="display:contents">
-<section><h2>Your first task</h2>
-<ol class="first">
-<li><h3>Plug in an iPhone</h3><p class="soft">By cable, unlocked. Tap Trust. The panel asks for Developer Mode by itself.</p></li>
-<li><h3>Add an AI model</h3><p class="soft">The AI models button at the top. Test shows whether the model can see a screen and hit a button.</p></li>
-<li><h3>Write what to do</h3><p class="soft">At the bottom, in plain words. Tick several phones and the task goes to all of them.</p></li>
-</ol></section>
-<section><h2>What each iOS version can do</h2>
-<ul><li><b>iOS 17.4 and newer:</b> everything, with nothing installed on the phone.</li>
-<li><b>iOS 15 and 16:</b> the picture, opening apps and location. Touch and typing need the WebDriverAgent app, signed with an Apple account.</li></ul></section>
-<section><h2>What the AI can do</h2>
-<ul><li>It looks at the screen and decides the next step. It taps, scrolls, types and opens apps.</li>
-<li>It reads information and gives it back as the result of the task.</li>
-<li>It asks you when it lacks information or considers a step risky.</li>
-<li>Each step is one request to the model, usually several seconds or more. Long tasks take minutes.</li></ul>
-<h3>What it cannot do</h3>
-<ul><li>Unlock a phone with a passcode, Face ID or Touch ID. Unlock it yourself and set Auto-Lock to Never.</li>
-<li>Hear sound. It only sees the screen.</li><li>Be right every time. Check what matters.</li></ul></section>
-<section><h2>Staying in control</h2>
-<ul><li><b>Ask me before every step</b> gives full control. “Before risky steps” relies on the model's judgement.</li>
-<li>The red dot on the phone shows where the AI touched. Point at a step on the right to see its place.</li>
-<li>Click and drag on the phone's picture as if with a finger. Pause the task first.</li></ul></section>
-<section><h2>Your own programs</h2>
-<h3>Ready tasks</h3><p>Write a task and save it under Ready tasks. No programming needed.</p>
-<h3>A Python script</h3><p>A script can drive a phone step by step without AI, or hand tasks to the AI. The panel has to be running. See <code>examples/own_script.py</code> for a longer example.</p>
-<pre>
-import json
-from urllib.request import Request, urlopen
-
-def call(path, body=None):
-    data = json.dumps(body).encode() if body else None
-    return json.load(urlopen(Request("PANEL/api" + path, data)))
-
-phone = call("/state")["devices"][0]["udid"]
-call(f"/devices/{phone}/act", {"action": "open_app", "app": "Notes"})
-call(f"/devices/{phone}/act", {"action": "tap", "x": 0.5, "y": 0.3})
-</pre>
-<p>Places on the screen are fractions: 0.5 and 0.5 is the middle. Actions: <code>tap</code>, <code>double_tap</code>, <code>long_press</code>, <code>swipe</code>, <code>scroll</code>, <code>type</code>, <code>key</code>, <code>button</code>, <code>open_app</code>, <code>set_location</code>, <code>reset_location</code>.</p>
-<h3>Claude Code and other agents</h3><p>An agent can use the phones as a tool. The panel's approvals do not apply to it.</p>
-<pre>
-claude mcp add iphone-fleet -- iphone-fleet mcp
-</pre></section>
-<section><h2>Models, including unrestricted ones</h2>
-<p>Any model that can see images works, through Ollama, LM Studio or an OpenAI-compatible address. That includes models without built-in refusals (“uncensored”, “abliterated”).</p>
-<pre>
-ollama pull huihui_ai/qwen3-vl-abliterated:8b
-</pre>
-<ul><li>This is one example, about 6 GB to download. Then open AI models, choose Ollama, enter its name and click Test.</li>
-<li>Small models often miss buttons. If the test fails, choose a larger one.</li>
-<li>Such a model is less likely to warn you about a risky step. Choose “Ask me before every step”.</li>
-<li>You are responsible for what it does on the phone, and the apps' rules still apply.</li></ul></section>
-<section><h2>Privacy</h2>
-<ul><li>Local model: screenshots stay on this computer.</li><li>Cloud model: the provider sees a screenshot of every step.</li>
-<li>The panel only listens on this computer and has no password. Do not expose it to the internet.</li></ul></section>
-</div>
-
-  </div></div>
-</main>
-
-<div id="waiting" hidden></div>
-<form id="composer">
-  <div class="line">
-    <textarea id="task" class="grow" rows="1" data-ph="taskHint" data-label="newTask" required></textarea>
-    <button class="go" id="start"></button>
-  </div>
-  <div class="row">
-    <div id="targets"></div>
-    <button type="button" class="plain" id="all"></button>
+<div id="island">
+  <div id="asks"></div>
+  <div id="tray" class="fold"><div><div></div></div></div>
+  <form id="say">
+    <button type="button" id="who" data-tray="groups" aria-expanded="false"><svg class="i"><use href="#many"/></svg><span></span></button>
+    <textarea id="task" rows="1" class="grow" data-ph="say" data-label="say"></textarea>
+    <button id="run" class="main"><span></span><i><svg class="i"><use href="#up"/></svg></i></button>
+  </form>
+  <div id="tools">
+    <button id="control" aria-pressed="false"><svg class="i"><use href="#hand"/></svg><span data-t="control"></span></button>
+    <button id="wake"><svg class="i"><use href="#home"/></svg><span data-t="home"></span></button>
+    <button data-tray="apps" aria-expanded="false"><svg class="i"><use href="#apps"/></svg><span data-t="apps"></span></button>
+    <button data-tray="text" aria-expanded="false"><svg class="i"><use href="#text"/></svg><span data-t="text"></span></button>
+    <button data-tray="place" aria-expanded="false"><svg class="i"><use href="#place"/></svg><span data-t="place"></span></button>
+    <button data-tray="ready" aria-expanded="false"><svg class="i"><use href="#star"/></svg><span data-t="ready"></span></button>
+    <button id="lockall"><svg class="i"><use href="#lock"/></svg><span data-t="lock"></span></button>
     <span class="grow"></span>
-    <button type="button" class="plain" popovertarget="ideas" data-t="ready"></button>
-    <label><span data-t="provider"></span><select id="provider"></select></label>
-    <label><span data-t="approval"></span><select id="approval"><option value="risky" data-t="apRisky"></option><option value="every" data-t="apEvery"></option><option value="never" data-t="apNever"></option></select></label>
-    <label><span data-t="maxSteps"></span><input id="steps" type="number" min="1" max="500" value="40" style="width:68px"></label>
+    <select id="approval" data-label="approval"><option value="risky" data-t="apRisky"></option><option value="every" data-t="apEvery"></option><option value="never" data-t="apNever"></option></select>
+    <select id="provider" data-label="model"></select>
   </div>
-</form>
+</div>
 
-<div id="ideas" popover></div>
-<dialog id="settings">
-  <header><h1 class="grow" data-t="providers"></h1><button id="closesettings" data-t="close"></button></header>
-  <div class="body">
-    <div id="plist" class="row"></div>
-    <label><span data-t="addProvider"></span><select id="preset"></select></label>
-    <form id="pform" style="display:grid;gap:12px" hidden>
-      <p id="phint" class="soft"></p>
+<dialog id="models">
+  <header><h1 data-t="models"></h1><button class="icon" data-close data-tip="close"><svg class="i"><use href="#x"/></svg></button></header>
+  <div class="cols">
+    <div><h3 data-t="yourModels"></h3><div id="plist"></div><h3 data-t="addModel"></h3><div id="presets"></div></div>
+    <form id="pform">
+      <p id="phint" class="soft small"></p>
       <label><span data-t="name"></span><input name="name" autocomplete="off"></label>
       <label id="purl"><span data-t="address"></span><input name="base_url" autocomplete="off"></label>
       <label id="pkey"><span data-t="key"></span><input name="api_key" type="password" autocomplete="new-password"></label>
-      <div class="row" style="align-items:end">
-        <label class="grow"><span data-t="model"></span><input name="model" list="models" autocomplete="off"></label>
-        <button type="button" id="loadmodels" data-t="listModels"></button>
-      </div>
-      <datalist id="models"></datalist>
-      <div class="row">
+      <label><span data-t="model"></span><input name="model" list="mlist" autocomplete="off"></label>
+      <datalist id="mlist"></datalist>
+      <div class="two">
         <label><span data-t="coords"></span><select name="coords"><option value="pixel" data-t="cPixel"></option><option value="norm1000" data-t="cNorm"></option></select></label>
         <label><span data-t="parallel"></span><input name="max_parallel" type="number" min="1" max="50"></label>
       </div>
-      <p id="presult" role="status"></p>
-      <div class="row">
-        <button class="go" data-t="save"></button>
-        <button type="button" id="ptest" data-t="test"></button>
-        <span class="grow"></span>
-        <button type="button" id="pdelete" class="stop" data-t="remove"></button>
-      </div>
+      <p id="presult" class="small" role="status"></p>
+      <div class="row"><button class="main" data-t="save"></button><button type="button" id="ptest" data-t="test"></button><button type="button" id="pmodels" class="quiet" data-t="listModels"></button><span class="grow"></span><button type="button" id="pdelete" class="quiet bad" data-t="remove"></button></div>
     </form>
+  </div>
+</dialog>
+<dialog id="guide">
+  <header><h1 data-t="guide"></h1><button class="icon" data-close data-tip="close"><svg class="i"><use href="#x"/></svg></button></header>
+  <div class="text">
+    <section><h2 data-t="yours"></h2><div id="can"></div></section>
+    <div data-l="pl" style="display:contents">
+<section><h2>Jak to działa</h2>
+<ul><li><b>Bez zaznaczenia</b> wszystko dotyczy wszystkich telefonów.</li>
+<li><b>Kliknij telefon</b>, żeby go zaznaczyć, albo przeciągnij po tle, żeby zaznaczyć kilka. <kbd>Ctrl</kbd> <kbd>A</kbd> zaznacza wszystkie, <kbd>Esc</kbd> odznacza.</li>
+<li><b>Napisz polecenie</b> na dole i naciśnij <kbd>Enter</kbd>. Każdy telefon dostaje własne AI. Wyniki zbiera Aktywność, skopiujesz je stamtąd do arkusza.</li>
+<li><b>Steruj</b> robi to samo ręcznie: jedno kliknięcie, przeciągnięcie lub klawisz trafia na wszystkie wybrane telefony naraz. Dwuklik w telefon steruje tylko nim.</li>
+<li><b>Grupy</b> zapiszesz po kliknięciu liczby telefonów po lewej. Nazwę telefonu zmienisz dwuklikiem.</li></ul></section>
+<section><h2>Co umie AI, a czego nie</h2>
+<ul><li>Ogląda ekran, stuka, przewija, pisze i otwiera aplikacje. Odczytuje informacje i podaje je jako wynik.</li>
+<li>Jeden krok to jedno zapytanie do modelu, zwykle kilka do kilkunastu sekund.</li>
+<li>Niebieski ślad na ekranie pokazuje, gdzie AI właśnie stuknęło.</li>
+<li>Nie odblokuje telefonu z kodem i nie słyszy dźwięku. Może się pomylić, więc ważne rzeczy sprawdzaj.</li>
+<li>„Pyta przed ryzykiem” polega na ocenie modelu. Pełną kontrolę daje „Pyta przed każdym krokiem”.</li></ul></section>
+<section><h2>Który iPhone co potrafi</h2>
+<ul><li><b>iOS 17.4 i nowszy:</b> wszystko, bez instalowania czegokolwiek na telefonie.</li>
+<li><b>iOS 15 i 16:</b> podgląd, aplikacje i lokalizacja. Dotyk i pisanie wymagają WebDriverAgent, podpisanego kontem Apple.</li>
+<li>Ustaw autoblokadę na Nigdy, wtedy telefony nie zasypiają.</li></ul></section>
+<section><h2>Własne programy</h2>
+<p>Skrypt w Pythonie steruje telefonami bez AI i bez kosztów. Dłuższy przykład: <code>examples/own_script.py</code>.</p>
+<pre>
+import json
+from urllib.request import Request, urlopen
+
+def call(path, body=None):
+    data = json.dumps(body).encode() if body else None
+    return json.load(urlopen(Request("PANEL/api" + path, data)))
+
+phones = [p["udid"] for p in call("/state")["devices"]]
+call("/act", {"udids": phones, "action": {"action": "open_app", "app": "com.apple.mobilenotes"}})
+call("/act", {"udids": phones, "action": {"action": "tap", "x": 0.5, "y": 0.3}})
+</pre>
+<p>Miejsce podajesz ułamkiem ekranu, 0.5 i 0.5 to środek. Akcje: <code>tap</code> <code>double_tap</code> <code>long_press</code> <code>swipe</code> <code>scroll</code> <code>type</code> <code>key</code> <code>button</code> <code>open_app</code> <code>set_location</code> <code>reset_location</code>.</p>
+<p>Claude Code i inni agenci mogą używać telefonów jako narzędzia. Zgody z panelu wtedy nie obowiązują.</p>
+<pre>
+claude mcp add iphone-fleet -- iphone-fleet mcp
+</pre></section>
+<section><h2>Modele lokalne i bez ograniczeń</h2>
+<p>Zadziała każdy model, który widzi obrazy: przez Ollamę, LM Studio albo adres zgodny z OpenAI. Na karcie z 8 GB pamięci zacznij od tego:</p>
+<pre>
+ollama pull huihui_ai/qwen3.5-abliterated:4b
+</pre>
+<ul><li>Potem dodaj Ollamę w Modelach AI, wpisz tę nazwę i kliknij „Sprawdź”.</li>
+<li>Model bez odmów rzadziej ostrzega przed ryzykiem, więc ustaw „Pyta przed każdym krokiem”. Za jego działania odpowiadasz Ty.</li>
+<li>Przy modelu lokalnym zrzuty ekranu zostają na tym komputerze. Dostawca w chmurze widzi zrzut z każdego kroku.</li></ul></section>
+    </div>
+    <div data-l="en" style="display:contents">
+<section><h2>How it works</h2>
+<ul><li><b>With nothing selected</b>, everything applies to all phones.</li>
+<li><b>Click a phone</b> to select it, or drag over the background to select several. <kbd>Ctrl</kbd> <kbd>A</kbd> selects all, <kbd>Esc</kbd> clears.</li>
+<li><b>Write a task</b> at the bottom and press <kbd>Enter</kbd>. Every phone gets its own AI. Activity collects the results, ready to copy into a spreadsheet.</li>
+<li><b>Control</b> does the same by hand: one click, drag or key goes to all chosen phones at once. Double-click a phone to control only that one.</li>
+<li><b>Groups</b> are saved under the number of phones on the left. Double-click a phone's name to change it.</li></ul></section>
+<section><h2>What the AI can and cannot do</h2>
+<ul><li>It looks at the screen, taps, scrolls, types and opens apps. It reads information and returns it as the result.</li>
+<li>One step is one request to the model, usually several seconds or more.</li>
+<li>The blue mark on a screen shows where the AI just touched.</li>
+<li>It cannot unlock a phone with a passcode or hear sound. It can be wrong, so check what matters.</li>
+<li>“Asks before risky steps” relies on the model's judgement. “Asks before every step” gives full control.</li></ul></section>
+<section><h2>What each iPhone can do</h2>
+<ul><li><b>iOS 17.4 and newer:</b> everything, with nothing installed on the phone.</li>
+<li><b>iOS 15 and 16:</b> the picture, apps and location. Touch and typing need WebDriverAgent, signed with an Apple account.</li>
+<li>Set Auto-Lock to Never, so the phones do not fall asleep.</li></ul></section>
+<section><h2>Your own programs</h2>
+<p>A Python script drives the phones without AI. A longer example: <code>examples/own_script.py</code>.</p>
+<pre>
+import json
+from urllib.request import Request, urlopen
+
+def call(path, body=None):
+    data = json.dumps(body).encode() if body else None
+    return json.load(urlopen(Request("PANEL/api" + path, data)))
+
+phones = [p["udid"] for p in call("/state")["devices"]]
+call("/act", {"udids": phones, "action": {"action": "open_app", "app": "com.apple.mobilenotes"}})
+call("/act", {"udids": phones, "action": {"action": "tap", "x": 0.5, "y": 0.3}})
+</pre>
+<p>Places are fractions of the screen, 0.5 and 0.5 is the middle. Actions: <code>tap</code> <code>double_tap</code> <code>long_press</code> <code>swipe</code> <code>scroll</code> <code>type</code> <code>key</code> <code>button</code> <code>open_app</code> <code>set_location</code> <code>reset_location</code>.</p>
+<p>Claude Code and other agents can use the phones as a tool. The panel's approvals do not apply then.</p>
+<pre>
+claude mcp add iphone-fleet -- iphone-fleet mcp
+</pre></section>
+<section><h2>Local and unrestricted models</h2>
+<p>Any model that can see images works: through Ollama, LM Studio or an OpenAI-compatible address. With 8 GB of video memory, start with this one:</p>
+<pre>
+ollama pull huihui_ai/qwen3.5-abliterated:4b
+</pre>
+<ul><li>Then add Ollama under AI models, enter that name and click Test.</li>
+<li>A model without refusals warns about risks less often, so choose “Asks before every step”. You are responsible for what it does.</li>
+<li>With a local model, screenshots stay on this computer. A cloud provider sees a screenshot of every step.</li></ul></section>
+    </div>
   </div>
 </dialog>
 <div id="toast" popover="manual" role="status"></div>
 
 <script>
-const EN = {
-  gps: "Location", gpsHint: "Latitude and longitude. In Google Maps, right-click a place to copy them.", gpsSet: "Set", gpsReset: "Real location", gpsBad: "Write latitude and longitude, for example 52.2297, 21.0122.", gpsDone: n => `Done on ${n} ${n === 1 ? "phone" : "phones"}`,
-  size: "Preview size", stopAll: "Stop everything", providers: "AI models", newTask: "New task", taskHint: "What should happen on the phones? For example: open Settings and tell me the iOS version.",
-  provider: "Model", approval: "Ask me first", apRisky: "before risky steps", apEvery: "before every step", apNever: "never", maxSteps: "Max steps",
-  tasks: "Tasks", home: "Home", lock: "Lock", close: "Close", typeHint: "Type into the phone", send: "Type", addProvider: "Add a provider", name: "Name", address: "Address (OpenAI-compatible)",
-  key: "API key", model: "Model", listModels: "List models", coords: "Coordinates", cPixel: "pixels", cNorm: "0 to 1000", parallel: "Requests at once", save: "Save", test: "Test", remove: "Remove",
-  count: (r, n) => `${r} of ${n} phones ready`, run: n => `Run on ${n} ${n === 1 ? "phone" : "phones"}`, pick: "Choose phones", all: "Select all", none: "Clear selection",
-  addFirst: "Add an AI model first", noRuns: "No tasks yet.", needYou: "Waiting for you", allow: "Allow", deny: "Refuse", answer: "Answer", pause: "Pause", resume: "Resume", stop: "Stop",
-  s_queued: "Queued", s_running: "Working", s_paused: "Paused", s_waiting: "Waiting for you", s_done: "Done", s_failed: "Failed", s_stopped: "Stopped", pausing: "Pausing after this step",
-  steps: (n, m) => `step ${n} of ${m}`, tokens: n => `${n} tokens`, choose: "Choose…", testing: "Testing: the model looks at a picture and must hit a button…", testOk: "Works: the model sees the screen and hits the button.",
-  testCoords: "Works, but with the other kind of coordinates. I switched it for you, save to keep it.", testBad: a => `The model answered but missed the button, so it is not suited to this. Its answer: ${a}`,
-  saved: "Saved", keyKept: "saved, leave empty to keep it", keyHint: "key, or env:NAME to read an environment variable", loadingScreen: "Waiting for the picture", devMode: "Turn on Developer Mode for me", devModeAsk: "Developer Mode lets this computer run developer software on the phone, which makes the phone less secure. The phone will restart. Turn it on?", devModeWait: "Turning it on, the phone restarts", offline: "The iPhone Fleet program is not running.",
-  modelsLoaded: n => `${n} models found, pick one in the Model field.`, noList: "This provider has no model list. Leave the field empty for its default.",
-  noPhones: "No iPhones yet", noPhonesText: "Plug an iPhone into this computer, unlock it and tap Trust.", noUsb: "This computer cannot talk to iPhones yet",
-  noUsbText: "On Windows, install iTunes from apple.com (not from the Microsoft Store) and restart this program. On Linux, install usbmuxd.",
-  h_codex_cli: "Uses your ChatGPT plan through the Codex CLI. Install it and run “codex login” once. No API key needed.", h_claude_cli: "Uses your Claude plan through Claude Code. Install it and sign in once. No API key needed.",
-  h_ollama: "Free and private. The model must be able to see images, for example qwen3-vl.", other: "PL",
-  v_stage: "Phone", v_wall: "All phones", v_runs: "Tasks", v_guide: "Guide", yours: "Your phones right now", volumeUp: "Volume up", volumeDown: "Volume down", appHint: "Open an app", openApp: "Open", forWhom: "For", start: "Run",
-  ready: "Ready tasks", saveTask: "Save this task", savedTask: "Saved", removeTask: "Remove", tryThese: "Try one of these", taskNow: "What the AI is doing", watchOnly: "Watching only", copy: "Copy", copied: "Copied", examples: [
-    "Open Settings and tell me the iOS version and how much space is free. Change nothing.", "Open Safari, find tomorrow's weather in Warsaw and give me the temperature.", "Open Notes and write a note titled Shopping: milk, bread, coffee."],
-  a_tap: "tap", a_double_tap: "double tap", a_long_press: "long press", a_swipe: "swipe", a_scroll: a => `scroll ${a.direction}`, a_type: a => `type “${a.text}”`, a_key: a => `press ${a.key}`, a_button: a => `${a.button} button`, a_open_app: a => `open ${a.app}`,
-  a_set_location: a => `location ${a.latitude}, ${a.longitude}`, a_reset_location: "real location", a_wait: a => `wait ${a.seconds} s`, a_ask_user: "ask you", a_done: "finish", unchanged: "the screen did not change", yes: "yes", no: "no",
-  cPhone: "Phone", cSee: "Live picture", cApps: "Opening apps", cGps: "Location", cTouch: "Touch and typing", cNow: "not connected yet",
-};
-const PL = {
-  gps: "Lokalizacja", gpsHint: "Szerokość i długość geograficzna. W Mapach Google skopiujesz je prawym przyciskiem myszy.", gpsSet: "Ustaw", gpsReset: "Prawdziwa lokalizacja", gpsBad: "Wpisz szerokość i długość, na przykład 52.2297, 21.0122.", gpsDone: n => `Zrobione, telefony: ${n}`,
-  size: "Wielkość podglądu", stopAll: "Zatrzymaj wszystko", providers: "Modele AI", newTask: "Nowe zadanie", taskHint: "Co ma się stać na telefonach? Na przykład: otwórz Ustawienia i podaj wersję iOS.",
-  provider: "Model", approval: "Pytaj mnie", apRisky: "przed ryzykownym krokiem", apEvery: "przed każdym krokiem", apNever: "nigdy", maxSteps: "Limit kroków",
-  tasks: "Zadania", home: "Ekran główny", lock: "Zablokuj", close: "Zamknij", typeHint: "Wpisz tekst na telefonie", send: "Wpisz", addProvider: "Dodaj dostawcę", name: "Nazwa", address: "Adres (zgodny z OpenAI)",
-  key: "Klucz API", model: "Model", listModels: "Pokaż modele", coords: "Współrzędne", cPixel: "piksele", cNorm: "od 0 do 1000", parallel: "Zapytań naraz", save: "Zapisz", test: "Sprawdź", remove: "Usuń",
-  count: (r, n) => `Gotowe telefony: ${r} z ${n}`, run: n => `Uruchom (telefony: ${n})`, pick: "Zaznacz telefony", all: "Zaznacz wszystkie", none: "Odznacz",
-  addFirst: "Najpierw dodaj model AI", noRuns: "Nie było jeszcze żadnych zadań.", needYou: "Czeka na Ciebie", allow: "Zezwól", deny: "Odmów", answer: "Odpowiedz", pause: "Wstrzymaj", resume: "Wznów", stop: "Zatrzymaj",
-  s_queued: "W kolejce", s_running: "Pracuje", s_paused: "Wstrzymane", s_waiting: "Czeka na Ciebie", s_done: "Gotowe", s_failed: "Nie udało się", s_stopped: "Zatrzymane", pausing: "Zatrzyma się po tym kroku",
-  steps: (n, m) => `krok ${n} z ${m}`, tokens: n => `tokeny: ${n}`, choose: "Wybierz…", testing: "Sprawdzam: model ogląda obrazek i ma trafić w przycisk…", testOk: "Działa: model widzi ekran i trafia w przycisk.",
-  testCoords: "Działa, ale z drugim rodzajem współrzędnych. Przestawiłem to, zapisz, żeby zostało.", testBad: a => `Model odpowiedział, ale nie trafił w przycisk, więc się do tego nie nadaje. Jego odpowiedź: ${a}`,
-  saved: "Zapisano", keyKept: "zapisany, zostaw puste, żeby go nie zmieniać", keyHint: "klucz albo env:NAZWA, żeby czytać zmienną środowiskową", loadingScreen: "Czekam na obraz", devMode: "Włącz tryb dewelopera za mnie", devModeAsk: "Tryb dewelopera pozwala temu komputerowi uruchamiać na telefonie oprogramowanie deweloperskie, przez co telefon jest słabiej chroniony. Telefon uruchomi się ponownie. Włączyć?", devModeWait: "Włączam, telefon uruchamia się ponownie", offline: "Program iPhone Fleet nie działa.",
-  modelsLoaded: n => `Znalezione modele: ${n}. Wybierz w polu Model.`, noList: "Ten dostawca nie podaje listy modeli. Puste pole oznacza model domyślny.",
-  noPhones: "Nie ma jeszcze żadnego iPhone'a", noPhonesText: "Podłącz iPhone'a do komputera, odblokuj go i stuknij Zaufaj.", noUsb: "Ten komputer nie umie jeszcze rozmawiać z iPhone'ami",
-  noUsbText: "Na Windowsie zainstaluj iTunes ze strony apple.com (nie ze sklepu Microsoft) i uruchom ten program ponownie. Na Linuksie zainstaluj usbmuxd.",
-  h_codex_cli: "Korzysta z Twojego planu ChatGPT przez Codex CLI. Zainstaluj go i raz uruchom „codex login”. Klucz API nie jest potrzebny.", h_claude_cli: "Korzysta z Twojego planu Claude przez Claude Code. Zainstaluj go i raz się zaloguj. Klucz API nie jest potrzebny.",
-  h_ollama: "Darmowe i prywatne. Model musi umieć oglądać obrazy, na przykład qwen3-vl.", other: "EN",
-  v_stage: "Telefon", v_wall: "Wszystkie", v_runs: "Zadania", v_guide: "Instrukcja", yours: "Twoje telefony teraz", volumeUp: "Głośniej", volumeDown: "Ciszej", appHint: "Otwórz aplikację", openApp: "Otwórz", forWhom: "Dla", start: "Uruchom",
-  ready: "Gotowe zadania", saveTask: "Zapisz to zadanie", savedTask: "Zapisano", removeTask: "Usuń", tryThese: "Spróbuj na przykład", taskNow: "Co robi AI", watchOnly: "Tylko podgląd", copy: "Kopiuj", copied: "Skopiowano", examples: [
-    "Otwórz Ustawienia i podaj wersję iOS oraz ile jest wolnego miejsca. Niczego nie zmieniaj.", "Otwórz Safari, znajdź pogodę na jutro w Warszawie i podaj temperaturę.", "Otwórz Notatki i zapisz notatkę o tytule Zakupy: mleko, chleb, kawa."],
-  a_tap: "stuknięcie", a_double_tap: "podwójne stuknięcie", a_long_press: "przytrzymanie", a_swipe: "przesunięcie", a_scroll: a => `przewinięcie ${{ up: "w górę", down: "w dół", left: "w lewo", right: "w prawo" }[a.direction]}`, a_type: a => `wpisanie „${a.text}”`, a_key: a => `klawisz ${a.key}`, a_button: a => a.button === "home" ? "ekran główny" : `przycisk ${a.button}`, a_open_app: a => `otwarcie: ${a.app}`,
-  a_set_location: a => `lokalizacja ${a.latitude}, ${a.longitude}`, a_reset_location: "prawdziwa lokalizacja", a_wait: a => `czekanie ${a.seconds} s`, a_ask_user: "pytanie do Ciebie", a_done: "koniec", unchanged: "ekran się nie zmienił", yes: "tak", no: "nie",
-  cPhone: "Telefon", cSee: "Obraz na żywo", cApps: "Otwieranie aplikacji", cGps: "Lokalizacja", cTouch: "Stukanie i pisanie", cNow: "jeszcze niepołączony",
+const phones = n => n === 1 ? "telefon" : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? "telefony" : "telefonów";
+const WORDS = {
+  pl: {
+    other: "EN", all: n => n === 1 ? "1 telefon" : `Wszystkie ${n}`, some: n => `${n} ${phones(n)}`, say: "Powiedz, co mają zrobić", sayNone: "Najpierw dodaj model AI", run: "Uruchom", add: "Dodaj model", stopAll: "Zatrzymaj wszystko",
+    f_all: phones, f_working: n => n === 1 ? "pracuje" : "pracują", f_waiting: n => n === 1 ? "czeka na Ciebie" : "czekają na Ciebie", f_asleep: n => n === 1 ? "śpi" : "śpią", f_trouble: "wymaga uwagi",
+    activity: "Aktywność", models: "Modele AI", guide: "Instrukcja", close: "Zamknij", control: "Steruj", leave: "Zakończ", home: "Ekran główny", apps: "Aplikacja", text: "Tekst", place: "Miejsce", ready: "Gotowe", lock: "Zablokuj",
+    approval: "Kiedy pytać", apRisky: "Pyta przed ryzykiem", apEvery: "Pyta przed każdym krokiem", apNever: "Nie pyta", hint: n => n === 1 ? "Klikaj i pisz jak na telefonie. Esc kończy." : `Każde kliknięcie i klawisz trafia na ${n} ${phones(n)}. Esc kończy.`,
+    asleep: "Śpi", loading: "Czekam na obraz", watch: "tylko podgląd", onlyWatch: "Te telefony mają tylko podgląd. Dotyk i pisanie wymagają iOS 17.4 albo WebDriverAgent.", skipped: n => `Pominięto, bo mają tylko podgląd: ${n}`, noneReady: "Żaden telefon nie jest gotowy.",
+    findApp: "Szukaj aplikacji", typeHere: "Tekst do wpisania w aktywne pole", typeOn: n => `Wpisz na: ${n} ${phones(n)}`, typed: "Wpisano", where: "Szerokość i długość, np. 52.2297, 21.0122", set: "Ustaw", real: "Prawdziwa lokalizacja", badPlace: "Wpisz szerokość i długość, na przykład 52.2297, 21.0122.", placed: "Lokalizacja ustawiona", placedBack: "Wróciła prawdziwa lokalizacja",
+    cities: [["Warszawa", 52.2297, 21.0122], ["Kraków", 50.0617, 19.9373], ["Gdańsk", 54.352, 18.6466], ["Wrocław", 51.1079, 17.0385], ["Berlin", 52.52, 13.405], ["Londyn", 51.5074, -0.1278], ["Nowy Jork", 40.7128, -74.006]],
+    tasks: ["Otwórz Ustawienia i podaj wersję iOS oraz ile jest wolnego miejsca. Niczego nie zmieniaj.", "Otwórz Safari, znajdź pogodę na jutro w Warszawie i podaj temperaturę.", "Otwórz Notatki i zapisz notatkę o tytule Zakupy: mleko, chleb, kawa."], keep: "Zapisz to, co wpisano poniżej", kept: "Zapisano", writeFirst: "Najpierw wpisz zadanie w polu poniżej.",
+    everyone: "Wszystkie telefony", keepGroup: "Zapisz zaznaczone jako grupę", groupName: "Nazwa grupy", remove: "Usuń", pickFirst: "Zaznacz telefony, żeby zapisać je jako grupę.",
+    allow: "Zezwól", deny: "Odmów", allowAll: n => `Zezwól na wszystkie (${n})`, answer: "Odpowiedz", more: n => `i jeszcze ${n}`, pause: "Wstrzymaj", resume: "Wznów", stop: "Zatrzymaj", copy: "Kopiuj wyniki", copyCode: "Kopiuj", copied: "Skopiowano", again: "Powtórz", noRuns: "Tu zobaczysz zadania i ich wyniki.", doneOf: (a, b) => `${a} z ${b} zakończone`,
+    s_queued: "W kolejce", s_running: "Pracuje", s_paused: "Wstrzymane", s_waiting: "Czeka na Ciebie", s_done: "Gotowe", s_failed: "Nie udało się", s_stopped: "Zatrzymane", tokens: n => `Tokeny: ${n}`,
+    a_tap: "stuknięcie", a_double_tap: "podwójne stuknięcie", a_long_press: "przytrzymanie", a_swipe: "przesunięcie", a_scroll: a => `przewinięcie ${{ up: "w górę", down: "w dół", left: "w lewo", right: "w prawo" }[a.direction]}`, a_type: a => `wpisanie „${a.text}”`, a_key: a => `klawisz ${a.key}`, a_button: a => a.button === "home" ? "ekran główny" : `przycisk ${a.button}`, a_open_app: a => `otwarcie: ${a.app}`, a_set_location: "zmiana lokalizacji", a_reset_location: "prawdziwa lokalizacja", a_wait: "czekanie", a_ask_user: "pytanie do Ciebie", a_done: "koniec", unchanged: "ekran się nie zmienił",
+    yourModels: "Twoje modele", addModel: "Dodaj", name: "Nazwa", address: "Adres (zgodny z OpenAI)", key: "Klucz API", model: "Model", coords: "Współrzędne", cPixel: "piksele", cNorm: "od 0 do 1000", parallel: "Zapytań naraz", save: "Zapisz", test: "Sprawdź", listModels: "Pokaż modele", saved: "Zapisano.", keyKept: "zapisany, puste nie zmienia", keyHint: "klucz albo env:NAZWA",
+    testing: "Model ogląda obrazek i ma trafić w przycisk…", testOk: "Działa: model widzi ekran i trafia w przycisk.", testCoords: "Działa, ale z drugim rodzajem współrzędnych. Przestawiłem to, zapisz, żeby zostało.", testBad: a => `Model nie trafił w przycisk, więc się do tego nie nadaje. Jego odpowiedź: ${a}`, found: n => `Znalezione modele: ${n}. Wybierz w polu Model.`, noList: "Ten dostawca nie podaje listy modeli.",
+    h_codex_cli: "Korzysta z Twojego planu ChatGPT przez Codex CLI. Zainstaluj go i raz uruchom „codex login”.", h_claude_cli: "Korzysta z Twojego planu Claude przez Claude Code. Zainstaluj go i raz się zaloguj.", h_ollama: "Za darmo i prywatnie, na Twoim komputerze. Model musi widzieć obrazy.",
+    noPhones: "Podłącz iPhone'a", noPhonesText: "Kablem do tego komputera. Odblokuj go i stuknij Zaufaj, a pojawi się tutaj.", noUsb: "Brakuje sterownika Apple", noUsbText: "Na Windowsie zainstaluj iTunes ze strony apple.com (nie ze sklepu Microsoft) i uruchom program ponownie. Na Linuksie zainstaluj usbmuxd.", offline: "Program iPhone Fleet nie działa.",
+    devMode: "Włącz tryb dewelopera", devModeAsk: "Tryb dewelopera pozwala temu komputerowi uruchamiać na telefonie oprogramowanie deweloperskie, przez co telefon jest słabiej chroniony. Telefon uruchomi się ponownie. Włączyć?", devModeWait: "Telefon uruchamia się ponownie",
+    yours: "Twoje telefony teraz", c: ["Telefon", "Obraz", "Aplikacje i lokalizacja", "Dotyk i pisanie"], yes: "tak", no: "nie", notYet: "niepołączony", rename: "Kliknij dwa razy, żeby zmienić nazwę",
+  },
+  en: {
+    other: "PL", all: n => n === 1 ? "1 phone" : `All ${n}`, some: n => `${n} ${n === 1 ? "phone" : "phones"}`, say: "Say what they should do", sayNone: "Add an AI model first", run: "Run", add: "Add a model", stopAll: "Stop everything",
+    f_all: n => n === 1 ? "phone" : "phones", f_working: "working", f_waiting: "waiting for you", f_asleep: "asleep", f_trouble: n => n === 1 ? "needs attention" : "need attention",
+    activity: "Activity", models: "AI models", guide: "Guide", close: "Close", control: "Control", leave: "Finish", home: "Home screen", apps: "App", text: "Text", place: "Place", ready: "Ready", lock: "Lock",
+    approval: "When to ask", apRisky: "Asks before risky steps", apEvery: "Asks before every step", apNever: "Never asks", hint: n => n === 1 ? "Click and type as if on the phone. Esc to finish." : `Every click and key goes to ${n} phones. Esc to finish.`,
+    asleep: "Asleep", loading: "Waiting for the picture", watch: "watch only", onlyWatch: "These phones can only be watched. Touch and typing need iOS 17.4 or WebDriverAgent.", skipped: n => `Skipped, because they can only be watched: ${n}`, noneReady: "No phone is ready.",
+    findApp: "Find an app", typeHere: "Text for the active field", typeOn: n => `Type on ${n} ${n === 1 ? "phone" : "phones"}`, typed: "Typed", where: "Latitude and longitude, e.g. 52.2297, 21.0122", set: "Set", real: "Real location", badPlace: "Write latitude and longitude, for example 52.2297, 21.0122.", placed: "Location set", placedBack: "Back to the real location",
+    cities: [["Warsaw", 52.2297, 21.0122], ["Berlin", 52.52, 13.405], ["London", 51.5074, -0.1278], ["Paris", 48.8566, 2.3522], ["New York", 40.7128, -74.006], ["San Francisco", 37.7749, -122.4194], ["Tokyo", 35.6762, 139.6503]],
+    tasks: ["Open Settings and tell me the iOS version and how much space is free. Change nothing.", "Open Safari, find tomorrow's weather in London and give me the temperature.", "Open Notes and write a note titled Shopping: milk, bread, coffee."], keep: "Save what is written below", kept: "Saved", writeFirst: "Write a task in the field below first.",
+    everyone: "All phones", keepGroup: "Save the selection as a group", groupName: "Group name", remove: "Remove", pickFirst: "Select phones to save them as a group.",
+    allow: "Allow", deny: "Refuse", allowAll: n => `Allow all (${n})`, answer: "Answer", more: n => `and ${n} more`, pause: "Pause", resume: "Resume", stop: "Stop", copy: "Copy results", copyCode: "Copy", copied: "Copied", again: "Repeat", noRuns: "Tasks and their results appear here.", doneOf: (a, b) => `${a} of ${b} finished`,
+    s_queued: "Queued", s_running: "Working", s_paused: "Paused", s_waiting: "Waiting for you", s_done: "Done", s_failed: "Failed", s_stopped: "Stopped", tokens: n => `Tokens: ${n}`,
+    a_tap: "tap", a_double_tap: "double tap", a_long_press: "long press", a_swipe: "swipe", a_scroll: a => `scroll ${a.direction}`, a_type: a => `type “${a.text}”`, a_key: a => `press ${a.key}`, a_button: a => `${a.button} button`, a_open_app: a => `open ${a.app}`, a_set_location: "change location", a_reset_location: "real location", a_wait: "wait", a_ask_user: "ask you", a_done: "finish", unchanged: "the screen did not change",
+    yourModels: "Your models", addModel: "Add", name: "Name", address: "Address (OpenAI-compatible)", key: "API key", model: "Model", coords: "Coordinates", cPixel: "pixels", cNorm: "0 to 1000", parallel: "Requests at once", save: "Save", test: "Test", listModels: "List models", saved: "Saved.", keyKept: "saved, empty keeps it", keyHint: "key, or env:NAME",
+    testing: "The model looks at a picture and must hit a button…", testOk: "Works: the model sees the screen and hits the button.", testCoords: "Works, but with the other kind of coordinates. I switched it for you, save to keep it.", testBad: a => `The model missed the button, so it is not suited to this. Its answer: ${a}`, found: n => `${n} models found, pick one in the Model field.`, noList: "This provider has no model list.",
+    h_codex_cli: "Uses your ChatGPT plan through the Codex CLI. Install it and run “codex login” once.", h_claude_cli: "Uses your Claude plan through Claude Code. Install it and sign in once.", h_ollama: "Free and private, on your own computer. The model must be able to see images.",
+    noPhones: "Plug in an iPhone", noPhonesText: "By cable, into this computer. Unlock it and tap Trust, and it appears here.", noUsb: "Apple's driver is missing", noUsbText: "On Windows, install iTunes from apple.com (not from the Microsoft Store) and restart this program. On Linux, install usbmuxd.", offline: "The iPhone Fleet program is not running.",
+    devMode: "Turn on Developer Mode", devModeAsk: "Developer Mode lets this computer run developer software on the phone, which makes the phone less secure. The phone will restart. Turn it on?", devModeWait: "The phone is restarting",
+    yours: "Your phones right now", c: ["Phone", "Picture", "Apps and location", "Touch and typing"], yes: "yes", no: "no", notYet: "not connected", rename: "Double-click to rename",
+  },
 };
 // What the phone processes say, in Polish. Anything else is shown as it is.
 const DETAILS_PL = [
@@ -451,353 +431,492 @@ const DETAILS_PL = [
   [/^iOS (\S+) does not accept touches.*/, "iOS $1 nie przyjmuje dotyku z komputera, zaktualizuj telefon"],
   [/^iOS (\S+) only shows.*/, "iOS $1: tylko podgląd, otwieranie aplikacji i lokalizacja. Dotyk i pisanie wymagają WebDriverAgent"],
   [/^The phone has a passcode.*/, "Telefon ma kod blokady, więc tryb dewelopera można włączyć tylko w jego Ustawieniach"],
+  [/^Stopped by the owner/, "Zatrzymane przez Ciebie"], [/^Stopped after (\d+) steps.*/, "Przerwane po $1 krokach, bez końca zadania"],
   [/^Opening the tunnel/, "Otwieram połączenie"], [/^Mounting Apple.*/, "Wgrywam obraz deweloperski Apple (za pierwszym razem pobiera go z sieci)"],
   [/^Starting the screen stream/, "Uruchamiam obraz"], [/^Starting WebDriverAgent/, "Uruchamiam WebDriverAgent"], [/^(Starting|Looking for the phone)$/, "Łączę się"], [/^The connection ended/, "Połączenie przerwane, łączę ponownie"],
 ];
-const $ = id => document.getElementById(id);
-const all = selector => document.querySelectorAll(selector);
-const stored = (key, fallback) => { try { return JSON.parse(localStorage[key]); } catch { return fallback; } };
-let lang = localStorage.lang || (navigator.language.startsWith("pl") ? "pl" : "en"), T;
-let state = { devices: [], runs: [], providers: [], usb_error: null }, open = null, view = null, editing = null, presets = {};
-const picked = new Set();
+const $ = id => document.getElementById(id), all = s => document.querySelectorAll(s);
+const load = (key, fallback) => { try { return JSON.parse(localStorage[key]); } catch { return fallback; } };
+const save = (key, value) => { localStorage[key] = JSON.stringify(value); };
 const FINAL = ["done", "failed", "stopped"];
-// Finishes iPhones were sold in. A phone keeps its colour for good.
-const TINTS = ["#b9a7e0", "#ffd65c", "#7fd1b0", "#f2716b", "#7db4e8", "#ff9f6b", "#d8d3c8", "#8c8799"], tints = stored("tints", {});
-const tint = udid => { if (!(udid in tints)) { tints[udid] = Object.keys(tints).length % TINTS.length; localStorage.tints = JSON.stringify(tints); } return TINTS[tints[udid]]; };
+let lang = localStorage.lang || (navigator.language.startsWith("pl") ? "pl" : "en"), T = WORDS[lang];
+let state = { devices: [], runs: [], providers: [], usb_error: null }, presets = {}, editing = null;
+let hands = null;            // the phones being controlled by hand, null while only watching
+let tray = null, side = false;
+const picked = new Set(), cards = new Map(), shape = {}, dark = {}, shownTouch = {}, opened = new Set(), full = {};
+const names = load("names", {});
 
 function h(tag, props, ...children) {
   const el = Object.assign(document.createElement(tag), props);
-  el.append(...children.filter(c => c != null));
+  el.append(...children.flat().filter(c => c != null));
   return el;
 }
+const icon = id => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("class", "i"); s.innerHTML = `<use href="#${id}"/>`; return s; };
 // Redraw a part of the page only when what it shows has changed, so nothing loses focus.
 function paint(el, data, draw) {
   const now = lang + JSON.stringify(data);
   if (el.painted === now) return;
   el.painted = now;
-  el.replaceChildren(...draw().filter(c => c != null));
+  el.replaceChildren(...[draw()].flat().filter(c => c != null));
 }
 let toastTimer;
 function toast(text) {
   const el = $("toast");
   el.textContent = text;
-  el.hidePopover(); el.showPopover();  // to the top of the top layer, above an open dialog
+  el.hidePopover(); el.showPopover();
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.hidePopover(), 5000);
+  toastTimer = setTimeout(() => el.hidePopover(), 4500);
 }
 async function api(method, path, body) {
   let r;
-  try { r = await fetch("/api" + path, { method, body: body && JSON.stringify(body) }); }
-  catch { throw new Error(T.offline); }
+  try { r = await fetch("/api" + path, { method, body: body && JSON.stringify(body) }); } catch { throw new Error(T.offline); }
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
   return r.json();
 }
-const detail = d => lang === "pl" ? DETAILS_PL.reduce((s, [a, b]) => s.replace(a, b), d.detail || "") : d.detail || "";
-const attempt = async work => { try { return await work(); } catch (e) { toast(detail({ detail: e.message })); } };
-const current = udid => state.runs.findLast(r => r.udid === udid && !["queued", ...FINAL].includes(r.status));
-const watchOnly = d => d.status === "ready" && /only shows/.test(d.detail);
-function label(d) {
-  const base = x => x.name === "iPhone" ? x.model || x.name : x.name || x.udid;
-  return base(d) + (state.devices.filter(x => base(x) === base(d)).length > 1 ? ` ·${d.udid.slice(-4)}` : "");
+const inWords = text => lang === "pl" ? DETAILS_PL.reduce((s, [a, b]) => s.replace(a, b), text || "") : text || "";
+const attempt = async work => { try { return await work(); } catch (e) { toast(inWords(e.message)); } };
+const word = (key, n) => typeof T[key] === "function" ? T[key](n) : T[key];
+
+// ---- What is known about each phone
+const phone = udid => state.devices.find(d => d.udid === udid);
+const isReady = d => d?.status === "ready";
+const watchOnly = d => isReady(d) && /only shows/.test(d.detail);
+const base = d => names[d.udid] || (d.name && d.name !== "iPhone" ? d.name : d.model || d.name || d.udid.slice(-6));
+function title(d) {
+  const same = state.devices.filter(x => base(x) === base(d));
+  return same.length > 1 ? `${base(d)} · ${same.indexOf(d) + 1}` : base(d);
 }
-const deviceOf = run => { const d = state.devices.find(d => d.udid === run.udid); return d ? label(d) : run.device; };
-const dot = udid => { const el = h("i", { className: "dot" }); el.style.setProperty("--tint", tint(udid)); return el; };
-// A task goes to the ticked phones, or to the one on the stage.
-const targets = () => picked.size ? [...picked] : open && view === "stage" ? [open] : [];
+const titleOf = run => phone(run.udid) ? title(phone(run.udid)) : run.device;
+const newest = udid => state.runs.find(r => r.udid === udid);
+const active = udid => state.runs.findLast(r => r.udid === udid && !["queued", ...FINAL].includes(r.status));
+function mood(d) {
+  const run = active(d.udid);
+  return !isReady(d) ? (d.status === "connecting" ? "connecting" : "trouble") : run ? (run.question ? "waiting" : "working") : dark[d.udid] ? "asleep" : "idle";
+}
+// No selection means every phone, so the common case needs no clicks.
+const targets = () => (hands || (picked.size ? [...picked] : state.devices.map(d => d.udid))).filter(u => isReady(phone(u)));
 
 function translate() {
-  T = lang === "pl" ? PL : EN;
+  T = WORDS[lang];
   document.documentElement.lang = lang;
   for (const el of all("[data-t]")) el.textContent = T[el.dataset.t];
   for (const el of all("[data-ph]")) el.placeholder = T[el.dataset.ph];
   for (const el of all("[data-label]")) el.ariaLabel = T[el.dataset.label];
-  $("gps").title = T.gpsHint;
+  for (const el of all("[data-tip]")) el.title = el.ariaLabel = T[el.dataset.tip];
+  for (const b of $("tools").querySelectorAll("button")) b.title = b.innerText || b.textContent.trim();
   $("lang").textContent = T.other;
-  $("preset").replaceChildren(h("option", { value: "" }, T.choose), ...Object.entries(presets).map(([id, p]) => h("option", { value: id }, p.name)));
-  drawIdeas();
 }
-function go(to) {
-  view = document.body.dataset.view = to;
-  for (const b of all("nav button")) b.dataset.v === to ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
-  $("size").hidden = to !== "wall";
-  draw();
-  drawStage();
-}
-for (const b of all("nav button")) b.onclick = () => go(b.dataset.v);
 
-function controls(run) {
-  const send = (command, body) => attempt(async () => { await api("POST", `/runs/${run.id}/${command}`, body); refresh(); });
-  if (FINAL.includes(run.status)) return null;
-  return h("div", { className: "row" },
-    run.status === "queued" ? null : run.pausing
-      ? h("button", { onclick: () => send("resume") }, T.resume) : h("button", { onclick: () => send("pause") }, T.pause),
-    h("button", { className: "stop", onclick: () => send("stop") }, T.stop));
-}
-function question(run) {
-  const send = answer => attempt(async () => { await api("POST", `/runs/${run.id}/answer`, { answer }); refresh(); });
-  const box = h("div", { className: "ask" }, h("div", {}, h("h3", {}, `${T.needYou}: ${deviceOf(run)}`), h("p", { className: "question" }, run.question.text)));
-  if (run.question.kind === "approval") box.append(h("div", { className: "row" },
-    h("button", { className: "go", onclick: () => send(true) }, T.allow), h("button", { className: "stop", onclick: () => send(false) }, T.deny)));
-  else {
-    const input = h("input", { required: true, ariaLabel: T.answer, autocomplete: "off", style: "width:auto", className: "grow" });
-    box.append(h("form", { className: "row", onsubmit: e => { e.preventDefault(); send(input.value); } }, input, h("button", { className: "go" }, T.answer)));
+// ---- The wall: the largest phones that fit, whatever their number
+let laid = "";
+function layout(force) {
+  const shown = state.devices.filter(d => !hands || hands.includes(d.udid)), n = shown.length;
+  const W = innerWidth - (side ? 412 : 0), narrow = innerWidth < 641;
+  document.body.style.setProperty("--side", side && innerWidth > 900 ? "412px" : "0px");
+  const key = JSON.stringify([shown.map(d => [d.udid, shape[d.udid]]), W, innerHeight, !!hands]);
+  if (!force && key === laid) return;
+  laid = key;
+  const top = narrow ? 70 : 92, bottom = 158, pad = narrow ? 24 : 48, H = innerHeight - top - bottom;
+  const ratio = d => shape[d.udid] || .462;
+  let best = { h: 0 };
+  for (let rows = 1; rows <= n; rows++) {
+    const cols = Math.ceil(n / rows), gapX = n > 8 ? 26 : 54, gapY = 18, tag = H / rows > 300 ? 70 : 34;
+    let height = (H - gapY * (rows - 1)) / rows - tag;
+    const lines = Array.from({ length: rows }, (_, r) => shown.slice(r * cols, (r + 1) * cols));
+    const widest = Math.max(...lines.map(l => l.reduce((s, d) => s + ratio(d), 0)));
+    height = Math.min(height, (W - pad * 2 - gapX * (cols - 1)) / widest, 720);
+    if (height > best.h) best = { h: height, lines, gapX, gapY, tag };
   }
-  return box;
+  if (n && best.h < 130) {  // very many phones: keep them recognisable and scroll
+    const cols = Math.max(1, Math.floor((W - pad * 2 + 22) / 92));
+    best = { h: 150, gapX: 22, gapY: 18, tag: 34, lines: Array.from({ length: Math.ceil(n / cols) }, (_, r) => shown.slice(r * cols, (r + 1) * cols)) };
+  }
+  document.body.classList.toggle("dense", best.tag === 34);
+  const total = n ? best.lines.length * (best.h + best.tag + best.gapY) - best.gapY : 0;
+  let y = top + Math.max(0, (H - total) / 2);
+  for (const line of best.lines || []) {
+    const width = line.reduce((s, d) => s + ratio(d) * best.h, 0) + best.gapX * (line.length - 1);
+    let x = (W - width) / 2;
+    for (const d of line) {
+      const w = ratio(d) * best.h, el = cards.get(d.udid);
+      el.style.setProperty("--w", w.toFixed(1) + "px");
+      el.style.setProperty("--ar", ratio(d));
+      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+      x += w + best.gapX;
+    }
+    y += best.h + best.tag + best.gapY;
+  }
 }
-function stateOf(run) {
-  const el = h("span", { className: "state" }, run.pausing && run.status === "running" ? T.pausing : T["s_" + run.status]);
-  el.dataset.s = run.status;
+addEventListener("resize", () => layout());
+
+function newCard(d) {
+  const img = h("img", { alt: "", draggable: false, hidden: true }), glass = h("div", { className: "glass", tabIndex: 0 }, img, h("div", { className: "veil" }), h("i", { className: "finger" }));
+  const name = h("b", { title: T.rename });
+  const el = h("div", { className: "phone" }, h("canvas", { className: "aura", width: 9, height: 18 }), glass, h("div", { className: "tag" }, name, h("span")));
+  glass.role = "button";
+  glass.onclick = () => { if (!hands) toggle(d.udid); };
+  glass.ondblclick = () => { if (!hands) take([d.udid]); };
+  glass.onkeydown = e => { if (!hands && (e.key === " " || e.key === "Enter")) { e.preventDefault(); toggle(d.udid); } };
+  touching(glass);
+  name.ondblclick = () => { name.contentEditable = "plaintext-only"; name.textContent = base(phone(d.udid)); name.focus(); getSelection().selectAllChildren(name); };
+  name.onkeydown = e => { e.stopPropagation(); if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); name.blur(); } };
+  name.onblur = () => { name.removeAttribute("contenteditable"); const text = name.textContent.trim(); text ? names[d.udid] = text : delete names[d.udid]; save("names", names); draw(); };
   return el;
 }
+function toggle(udid) { picked.has(udid) ? picked.delete(udid) : picked.add(udid); draw(); }
 
-function drawPhones() {
-  const grid = $("phones"), cards = new Map([...grid.children].map(c => [c.dataset.udid, c]));
-  for (const [udid, card] of cards) if (!state.devices.some(d => d.udid === udid)) { card.remove(); picked.delete(udid); }
-  state.devices.forEach((d, i) => {
-    let card = cards.get(d.udid);
-    if (!card) {
-      const box = h("input", { type: "checkbox", onchange: e => { e.target.checked ? picked.add(d.udid) : picked.delete(d.udid); drawComposer(); } });
-      card = h("div", { className: "phone" }, h("button", { className: "screen", onclick: () => show(d.udid) }, h("img", { alt: "", hidden: true })),
-        h("label", {}, box, h("span")), h("div", { className: "doing" }));
-      card.dataset.udid = d.udid;
-      card.style.setProperty("--tint", tint(d.udid));
-    }
-    if (grid.children[i] !== card) grid.insertBefore(card, grid.children[i] || null);
-    const run = current(d.udid), img = card.querySelector("img");
-    card.dataset.status = d.status;
-    card.dataset.run = run ? run.status : "";
-    card.toggleAttribute("data-open", d.udid === open && view === "stage");
-    card.querySelector("input").checked = picked.has(d.udid);
-    card.querySelector("label span").textContent = card.querySelector(".screen").ariaLabel = label(d);
-    img.hidden = d.status !== "ready" || !img.src;
-    card.querySelector(".doing").textContent = run ? (run.question?.text || run.last?.thought || T["s_" + run.status]) : d.status !== "ready" ? detail(d)
-      : [d.ios && d.ios !== "demo" ? "iOS " + d.ios : "", watchOnly(d) ? T.watchOnly : "", d.location ? "GPS " + d.location.join(", ") : ""].filter(Boolean).join(" · ");
-  });
-  const notice = state.usb_error && !state.devices.some(d => d.ios !== "demo") ? "noUsb" : state.devices.length ? "" : "noPhones";
-  $("notice").hidden = !notice;
-  paint($("notice"), notice, () => notice ? [h("h2", {}, T[notice]), h("p", { className: "soft" }, T[notice + "Text"])] : []);
+function drawWall() {
+  for (const [udid, el] of cards) if (!phone(udid)) { el.remove(); cards.delete(udid); picked.delete(udid); }
+  for (const d of state.devices) {
+    let el = cards.get(d.udid);
+    if (!el) { cards.set(d.udid, el = newCard(d)); $("wall").append(el); laid = ""; }
+    const s = mood(d), run = active(d.udid), last = newest(d.udid), veil = el.querySelector(".veil"), img = el.querySelector("img"), name = el.querySelector("b");
+    el.dataset.s = s;
+    el.classList.toggle("picked", picked.has(d.udid) && !hands);
+    el.classList.toggle("off", !!hands && !hands.includes(d.udid));
+    el.querySelector(".glass").ariaPressed = picked.has(d.udid);
+    if (!name.isContentEditable) name.textContent = el.querySelector(".glass").ariaLabel = title(d);
+    el.querySelector(".tag span").textContent = run ? run.question?.text || run.last?.thought || T["s_" + run.status] : !isReady(d) ? inWords(d.detail) : last?.status === "queued" ? T.s_queued
+      : last ? inWords(last.result) || T["s_" + last.status] : [d.ios !== "demo" ? "iOS " + d.ios : "", watchOnly(d) ? T.watch : "", d.location ? d.location.join(", ") : ""].filter(Boolean).join(" · ");
+    if (!isReady(d)) img.hidden = true;
+    paint(veil, [s, d.detail, img.hidden], () => !isReady(d) ? [h("p", {}, inWords(d.detail)), d.detail.includes("Developer Mode") ? devMode(d.udid) : null] : img.hidden ? h("p", {}, T.loading) : s === "asleep" ? h("p", {}, T.asleep) : []);
+    const a = run?.last?.action, spot = touchOf(a), id = spot && run.id + run.last.n;
+    if (id && shownTouch[d.udid] !== id) {
+      if (d.udid in shownTouch) show(el, spot, "ai");
+      shownTouch[d.udid] = id;
+    } else if (!(d.udid in shownTouch)) shownTouch[d.udid] = "";
+  }
+  document.body.classList.toggle("choosing", picked.size > 0 && !hands);
+  document.body.classList.toggle("controlling", !!hands);
+  layout();
+  streams();
 }
-function drawComposer() {
-  const to = targets(), ready = state.providers.length > 0;
+function touchOf(a) {
+  if (!a) return null;
+  const flat = { down: [.5, .28], up: [.5, .72], right: [.15, .5], left: [.85, .5] }[a.action === "scroll" && a.direction];
+  const spot = flat || [a.x2 ?? a.x, a.y2 ?? a.y];
+  return spot[0] == null ? null : spot;
+}
+function show(el, [x, y], how) {
+  const f = el.querySelector(".finger");
+  f.style.left = x * 100 + "%"; f.style.top = y * 100 + "%";
+  if (how === "ai") { f.className = "finger"; void f.offsetWidth; }
+  f.className = how ? "finger " + how : "finger";
+}
+function devMode(udid) {
+  const b = h("button", { type: "button", onclick: async e => {
+    e.stopPropagation();
+    if (!confirm(T.devModeAsk)) return;
+    b.disabled = true; b.textContent = T.devModeWait;
+    await attempt(() => api("POST", `/devices/${udid}/developer-mode`));
+    b.disabled = false; b.textContent = T.devMode;
+  } }, T.devMode);
+  return b;
+}
+
+// Pictures: about one a second for every phone, faster for the ones being controlled
+function put(udid, blob) {
+  const el = cards.get(udid);
+  if (!el) return;
+  const img = el.querySelector("img"), old = img.src;
+  img.onload = () => {
+    if (old) URL.revokeObjectURL(old);
+    const ratio = +(img.naturalWidth / img.naturalHeight).toFixed(3);
+    if (shape[udid] !== ratio) { shape[udid] = ratio; el.classList.toggle("button", ratio > .5); layout(); }
+    const pen = el.querySelector("canvas").getContext("2d", { willReadFrequently: true });
+    pen.drawImage(img, 0, 0, 9, 18);  // the light the screen throws around the phone
+    dark[udid] = pen.getImageData(0, 0, 9, 18).data.every((v, i) => i % 4 === 3 || v < 6);
+    if (img.hidden) { img.hidden = false; drawWall(); }
+  };
+  img.src = URL.createObjectURL(blob);
+}
+const picture = async (udid, path) => { const r = await fetch(`/api/devices/${udid}/${path}`).catch(() => null); if (r?.status === 200) put(udid, await r.blob()); };
+async function previews() {
+  for (;;) {
+    if (!document.hidden) await Promise.all(state.devices.filter(d => isReady(d) && (!hands || hands.length < 3 && hands.includes(d.udid))).map(d => picture(d.udid, "preview")));
+    await new Promise(r => setTimeout(r, 850));
+  }
+}
+async function closeUps() {  // several phones at once: the browser allows too few live streams for that
+  for (let i = 0; ; i++) {
+    const list = hands?.length > 2 && !document.hidden ? hands.filter(u => isReady(phone(u))) : [];
+    if (list.length) await picture(list[i % list.length], "screen?long_edge=900"); else await new Promise(r => setTimeout(r, 300));
+  }
+}
+function streams() {
+  for (const [udid, el] of cards) {
+    const d = phone(udid), glass = el.querySelector(".glass"), want = !document.hidden && isReady(d) && hands?.includes(udid) && hands.length < 3;
+    let live = glass.querySelector(".live");
+    if (live && !want) { live.src = "about:blank"; live.remove(); }
+    if (want && !live) {
+      live = d.live_url && hands.length === 1 ? h("iframe", { className: "live on", src: d.live_url, title: title(d) }) : d.live_url ? null : h("img", { className: "live", alt: "", draggable: false, src: `/api/devices/${udid}/live` });
+      if (!live) continue;
+      live.onload = () => live.classList.add("on");
+      glass.querySelector(".veil").before(live);
+    }
+  }
+}
+document.addEventListener("visibilitychange", streams);
+
+// ---- By hand: one touch, all chosen phones
+function take(list) {
+  hands = list.filter(u => isReady(phone(u)));
+  if (!hands.length) { hands = null; return toast(T.noneReady); }
+  if (tray) openTray(null);
+  if (hands.every(u => watchOnly(phone(u)))) toast(T.onlyWatch);
+  document.activeElement?.blur();
+  draw();
+}
+function leave() { hands = null; for (const el of cards.values()) show(el, [0, 0], ""); draw(); }
+async function together(action, to = targets()) {
+  const anywhere = ["open_app", "set_location", "reset_location"].includes(action.action) || action.button === "home";
+  const able = to.filter(u => anywhere || !watchOnly(phone(u)));
+  if (!able.length) { toast(to.length ? T.onlyWatch : T.noneReady); return false; }
+  const result = await attempt(() => api("POST", "/act", { udids: able, action }));
+  if (!result) return false;
+  const bad = Object.entries(result).filter(([, e]) => e);
+  if (bad.length) toast(bad.slice(0, 2).map(([u, e]) => `${title(phone(u) || { udid: u })}: ${inWords(e)}`).join(" · ") + (bad.length > 2 ? ` · +${bad.length - 2}` : ""));
+  return !bad.length;
+}
+function touching(glass) {
+  let from = null;
+  const at = e => { const b = glass.getBoundingClientRect(), c = v => Math.min(Math.max(v, 0), 1); return [c((e.clientX - b.x) / b.width), c((e.clientY - b.y) / b.height)]; };
+  const everywhere = (spot, how) => hands.forEach(u => { if (!watchOnly(phone(u))) show(cards.get(u), spot, how); });
+  glass.addEventListener("pointerdown", e => { if (!hands || e.button) return; e.preventDefault(); document.activeElement?.blur(); glass.setPointerCapture(e.pointerId); from = [...at(e), e.timeStamp]; everywhere(at(e), "on"); });
+  glass.addEventListener("pointermove", e => { if (hands) everywhere(at(e), from ? "on" : "near"); });
+  glass.addEventListener("pointerleave", e => { if (hands && !from) everywhere(at(e), ""); });
+  glass.addEventListener("pointercancel", () => { from = null; });
+  glass.addEventListener("pointerup", e => {
+    if (!hands || !from) return;
+    const [x1, y1, t] = from, [x2, y2] = at(e), held = (e.timeStamp - t) / 1000;
+    from = null;
+    everywhere([x2, y2], "near");
+    together(Math.hypot(x2 - x1, y2 - y1) > .02 ? { action: "swipe", x1, y1, x2, y2, seconds: Math.min(Math.max(held, .1), 3) } : { action: held > .5 ? "long_press" : "tap", x: x1, y: y1 });
+  });
+}
+// The computer's keyboard writes on the phones. Letters are gathered for a moment, because each paste takes a while.
+let letters = "", lettersTimer, line = Promise.resolve();
+const send = action => { line = line.then(() => hands && together(action)); };
+const flush = () => { clearTimeout(lettersTimer); if (letters) send({ action: "type", text: letters }); letters = ""; };
+document.addEventListener("keydown", e => {
+  const inField = e.target.closest?.("input, textarea, select, dialog, [contenteditable]");
+  if (e.key === "Escape" && !document.querySelector("dialog[open]")) { if (tray) openTray(null); else if (hands) leave(); else if (picked.size) { picked.clear(); draw(); } return; }
+  if (inField) return;
+  if ((e.ctrlKey || e.metaKey) && e.key === "a" && !hands) { e.preventDefault(); state.devices.forEach(d => picked.add(d.udid)); return draw(); }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!hands) { if (e.key.length === 1 && e.key !== " ") $("task").focus(); return; }
+  if (e.key.length === 1) { e.preventDefault(); letters += e.key; clearTimeout(lettersTimer); lettersTimer = setTimeout(flush, 350); }
+  else if (e.key === "Enter" || e.key === "Backspace") { e.preventDefault(); if (e.key === "Backspace" && letters) letters = letters.slice(0, -1); else { flush(); send({ action: "key", key: e.key.toLowerCase() }); } }
+});
+document.addEventListener("paste", e => { if (hands && !e.target.closest?.("input, textarea")) { flush(); const text = e.clipboardData.getData("text"); if (text) send({ action: "type", text }); } });
+
+// Dragging over the background selects
+$("wall").addEventListener("pointerdown", e => {
+  if (e.target !== $("wall") || hands || e.button) return;
+  const x0 = e.clientX, y0 = e.clientY, before = e.shiftKey || e.ctrlKey ? new Set(picked) : new Set(), box = h("div", { id: "lasso" });
+  let moved = false;
+  $("wall").setPointerCapture(e.pointerId);
+  const move = e => {
+    const [l, r] = [x0, e.clientX].sort((a, b) => a - b), [t, b] = [y0, e.clientY].sort((a, b) => a - b);
+    if (!moved && r - l + b - t < 8) return;
+    if (!moved) { moved = true; document.body.append(box); }
+    Object.assign(box.style, { left: l + "px", top: t + "px", width: r - l + "px", height: b - t + "px" });
+    picked.clear(); before.forEach(u => picked.add(u));
+    for (const [udid, el] of cards) { const p = el.querySelector(".glass").getBoundingClientRect(); if (p.left < r && p.right > l && p.top < b && p.bottom > t) picked.add(udid); }
+    draw();
+  };
+  const up = () => { box.remove(); $("wall").removeEventListener("pointermove", move); if (!moved && picked.size) { picked.clear(); draw(); } if (tray && !moved) openTray(null); };
+  $("wall").addEventListener("pointermove", move);
+  $("wall").addEventListener("pointerup", up, { once: true });
+});
+
+// ---- Top and island
+function drawTop() {
+  const moods = Map.groupBy(state.devices, mood);
+  const parts = [["all", state.devices], ...["working", "waiting", "asleep", "trouble"].map(k => [k, moods.get(k) || []])].filter(([k, l]) => l.length);
+  paint($("filters"), parts.map(([k, l]) => [k, l.map(d => d.udid)]), () => parts.map(([k, l]) => {
+    const b = h("button", { onclick: () => { if (hands) hands = null; picked.clear(); if (k !== "all") l.forEach(d => picked.add(d.udid)); draw(); } }, h("b", {}, String(l.length)), word("f_" + k, l.length));
+    b.dataset.k = k;
+    return b;
+  }));
+  $("stopall").hidden = state.runs.every(r => FINAL.includes(r.status));
+  const empty = state.usb_error && !state.devices.length ? "noUsb" : state.devices.length ? "" : "noPhones";
+  $("none").hidden = !empty;
+  paint($("none"), empty, () => empty ? [h("i"), h("h2", {}, T[empty]), h("p", {}, T[empty + "Text"])] : []);
+}
+function drawIsland() {
+  const to = targets(), n = to.length, one = n === 1 && phone(to[0]), model = state.providers.length > 0;
+  $("who").querySelector("span").textContent = one && (hands || picked.size) ? title(one) : hands || picked.size ? T.some(n) : T.all(n);
+  $("task").placeholder = hands ? T.hint(n) : model ? T.say : T.sayNone;
+  $("run").querySelector("span").textContent = model ? T.run : T.add;
+  $("run").disabled = model && !n;
+  $("control").ariaPressed = !!hands;
+  $("control").querySelector("span").textContent = hands ? T.leave : T.control;
+  for (const b of $("tools").querySelectorAll("button")) b.disabled = !n && b !== $("control");
   paint($("provider"), state.providers.map(p => [p.id, p.name, p.model]), () => {
     const wanted = $("provider").value || localStorage.provider;
     queueMicrotask(() => { if (state.providers.some(p => p.id === wanted)) $("provider").value = wanted; });
-    return state.providers.map(p => h("option", { value: p.id }, p.model ? `${p.name}: ${p.model}` : p.name));
+    return state.providers.map(p => h("option", { value: p.id }, [p.name.replace(/ \(.*/, ""), p.model].filter(Boolean).join(" · ")));
   });
-  $("start").textContent = !ready ? T.addFirst : to.length ? to.length > 1 ? T.run(to.length) : T.start : T.pick;
-  $("start").disabled = ready && !to.length;
-  const names = to.map(udid => [udid, label(state.devices.find(d => d.udid === udid) || { udid })]);
-  paint($("targets"), names, () => names.length ? [h("span", { className: "soft" }, T.forWhom), ...names.slice(0, 6).map(([udid, name]) => h("span", {}, dot(udid), name)), names.length > 6 ? h("span", {}, `+${names.length - 6}`) : null] : []);
-  $("all").textContent = picked.size ? T.none : T.all;
-  $("all").hidden = state.devices.length < 2;
+  $("provider").hidden = !model;
+  drawAsks();
 }
-function draw() {
-  if (!view) return;
-  $("size").value = localStorage.size || (state.devices.length > 8 ? 120 : 190);  // 20 phones fit on one screen
-  $("phones").style.setProperty("--size", $("size").value + "px");
-  $("count").textContent = state.devices.length ? T.count(state.devices.filter(d => d.status === "ready").length, state.devices.length) : "";
-  $("stopall").disabled = state.runs.every(r => FINAL.includes(r.status));
-  drawPhones();
-  drawComposer();
-  const waiting = state.runs.filter(r => r.question);
-  $("waiting").hidden = !waiting.length;
-  document.title = (waiting.length ? `(${waiting.length}) ` : "") + "iPhone Fleet";
-  paint($("waiting"), waiting.map(r => [r.id, r.question]), () => waiting.map(question));
-  const shown = state.runs.slice(0, 60);
-  if (view === "runs") paint($("runs").firstElementChild, shown.map(r => [r.id, r.status, r.pausing, r.step_count, r.result, deviceOf(r)]), () => shown.length ? shown.map(r => h("div", { className: "item" },
-    h("div", {}, h("span", { className: "row" }, dot(r.udid), deviceOf(r)), h("span", { className: "soft" }, new Date(r.created * 1000).toLocaleString(lang, { dateStyle: "short", timeStyle: "short" }))),
-    h("div", {}, h("p", {}, r.task), r.result ? h("p", { className: "soft" }, r.result) : null, controls(r)),
-    h("div", {}, stateOf(r), h("span", { className: "soft" }, T.steps(r.step_count, r.max_steps))))) : [h("p", { className: "soft" }, T.noRuns)]);
-  if (view === "guide") drawCan();
+// Phones that ask the same thing get one answer together.
+function drawAsks() {
+  const asks = state.runs.filter(r => r.question).reverse(), same = Map.groupBy(asks, r => r.question.kind === "approval" ? r.question.text.split("\n").at(-1) : r.id), groups = [...same.values()];
+  document.title = (asks.length ? `(${asks.length}) ` : "") + "iPhone Fleet";
+  const answer = (runs, value) => attempt(async () => { await Promise.all(runs.map(r => api("POST", `/runs/${r.id}/answer`, { answer: value }))); refresh(); });
+  paint($("asks"), asks.map(r => [r.id, r.question, titleOf(r)]), () => {
+    const rows = groups.slice(0, 2).map(runs => {
+      const q = runs[0].question, input = h("input", { required: true, ariaLabel: T.answer, placeholder: T.answer, autocomplete: "off" });
+      const who = runs.length > 4 ? `${T.some(runs.length)}: ${runs.slice(0, 3).map(titleOf).join(", ")}…` : runs.map(titleOf).join(", ");
+      return h("div", { className: "ask" }, h("div", { className: "grow" }, h("h3", {}, who), h("p", { className: "small" }, q.kind === "approval" ? q.text.split("\n")[0] : q.text)),
+        q.kind === "approval" ? h("div", { className: "row" }, h("button", { type: "button", onclick: () => answer(runs, false) }, T.deny), h("button", { type: "button", className: "main", onclick: () => answer(runs, true) }, runs.length > 1 ? T.allowAll(runs.length) : T.allow))
+          : h("form", { onsubmit: e => { e.preventDefault(); answer(runs, input.value); } }, input, h("button", { className: "main" }, T.answer)));
+    });
+    if (groups.length > 2) rows.push(h("p", { className: "soft small", style: "padding:0 0 8px 16px" }, T.more(asks.length - groups[0].length - groups[1].length)));
+    return rows;
+  });
 }
+$("control").onclick = () => hands ? leave() : take(targets());
+$("wake").onclick = () => together({ action: "button", button: "home" });
+$("lockall").onclick = () => together({ action: "button", button: "lock" });
+$("stopall").onclick = () => attempt(async () => { await api("POST", "/stop_all"); refresh(); });
+$("lang").onclick = () => { localStorage.lang = lang = lang === "pl" ? "en" : "pl"; translate(); if (tray) openTray(tray, true); draw(); };
 
-async function refresh() {
-  try {
-    state = await api("GET", "/state");
-    if (!state.devices.some(d => d.udid === open)) open = (state.devices.find(d => d.status === "ready") || state.devices[0])?.udid || null;
-    if (!view) go(state.devices.length > 4 ? "wall" : "stage"); else { draw(); await drawStage(); }
-  } catch (e) { $("count").textContent = e.message; }
+// ---- The tray inside the island
+function openTray(which, again) {
+  tray = which === tray && !again ? null : which;
+  for (const b of all("[data-tray]")) b.ariaExpanded = b.dataset.tray === tray;
+  if (tray) { $("tray").firstElementChild.firstElementChild.replaceChildren(...[TRAYS[tray]()].flat().filter(Boolean)); $("tray").querySelector("[autofocus]")?.focus(); }
+  $("tray").classList.toggle("open", !!tray);
+  $("tray").firstElementChild.inert = !tray;
 }
-
-// Small pictures about once a second, only while they can be seen. The phone on the stage has its own live picture.
-async function previews() {
-  for (;;) {
-    const live = view === "stage" ? $("live").querySelector("img") : null;
-    if (!document.hidden && ["stage", "wall"].includes(view)) await Promise.all(state.devices.filter(d => d.status === "ready").map(async d => {
-      const img = document.querySelector(`.phone[data-udid="${CSS.escape(d.udid)}"] img`);
-      if (!img || (live && d.udid === open && img.src)) return;
-      const r = await fetch(`/api/devices/${d.udid}/preview`).catch(() => null);
-      if (r?.status !== 200) return;
-      const old = img.src;
-      img.onload = () => { if (old) URL.revokeObjectURL(old); img.parentElement.style.aspectRatio = img.naturalWidth / img.naturalHeight; };
-      img.src = URL.createObjectURL(await r.blob());
-      img.hidden = false;
-    }));
-    await new Promise(r => setTimeout(r, 900));
-  }
-}
-
-// The stage
-function show(udid) {
-  open = udid;
-  $("applist").replaceChildren();
-  $("log").painted = marked = null;
-  go("stage");
-}
-const act = action => attempt(() => api("POST", `/devices/${open}/act`, action));
-for (const b of all("[data-b]")) b.onclick = () => act({ action: "button", button: b.dataset.b });
-const field = (id, action) => async e => { e.preventDefault(); if ($(id).value && await act(action($(id).value))) $(id).value = ""; };
-$("typing").onsubmit = field("text", text => ({ action: "type", text }));
-$("opener").onsubmit = field("app", app => ({ action: "open_app", app }));
-$("app").onfocus = async () => {
-  if ($("applist").children.length || !open) return;
-  const at = open, apps = await attempt(() => api("GET", `/devices/${at}/apps`));
-  if (apps && at === open) $("applist").replaceChildren(...Object.keys(apps).sort().map(value => h("option", { value })));
+for (const b of all("[data-tray]")) b.onclick = () => openTray(b.dataset.tray);
+const TRAYS = {
+  groups() {
+    const groups = load("groups", {}), choose = list => { hands = null; picked.clear(); list.forEach(u => phone(u) && picked.add(u)); openTray(null); draw(); };
+    const kinds = Map.groupBy(state.devices, d => d.model || d.name || ""), rows = [h("div", {}, h("button", { type: "button", className: "grow", onclick: () => choose([]) }, T.everyone))];
+    if (kinds.size > 1 && kinds.size < 9) for (const [kind, list] of kinds) rows.push(h("div", {}, h("button", { type: "button", className: "grow", onclick: () => choose(list.map(d => d.udid)) }, `${kind} · ${list.length}`)));
+    for (const [name, list] of Object.entries(groups)) rows.push(h("div", {}, h("button", { type: "button", className: "grow", onclick: () => choose(list) }, `${name} · ${list.length}`),
+      h("button", { type: "button", className: "quiet", onclick: () => { delete groups[name]; save("groups", groups); openTray("groups", true); } }, T.remove)));
+    if (!picked.size) return [h("div", { className: "list" }, rows), h("p", { className: "soft small", style: "padding-left:16px" }, T.pickFirst)];
+    const name = h("input", { placeholder: T.groupName, ariaLabel: T.groupName, required: true, maxLength: 40 });
+    return [h("div", { className: "list" }, rows), h("form", { className: "row", onsubmit: e => { e.preventDefault(); save("groups", { ...groups, [name.value.trim()]: [...picked] }); openTray("groups", true); } }, h("div", { className: "grow" }, name), h("button", { className: "main" }, T.keepGroup))];
+  },
+  apps() {
+    const grid = h("div", { className: "apps" }), find = h("input", { placeholder: T.findApp, ariaLabel: T.findApp, autofocus: true, autocomplete: "off" });
+    let apps = [];
+    const fill = () => grid.replaceChildren(...apps.filter(a => a.name.toLowerCase().includes(find.value.trim().toLowerCase())).map(a => a.tile));
+    find.oninput = fill;
+    attempt(async () => {
+      const to = targets(), found = new Map();
+      for (const list of await Promise.all(to.map(async u => [u, await api("GET", `/devices/${u}/apps`)]))) for (const [name, id] of Object.entries(list[1])) { const a = found.get(id) || { id, name, on: [] }; a.on.push(list[0]); found.set(id, a); }
+      apps = [...found.values()].sort((a, b) => b.on.length - a.on.length || a.name.localeCompare(b.name, lang));
+      for (const a of apps) {
+        const pic = h("div", { className: "pic" }, a.name[0]), img = h("img", { alt: "", loading: "lazy", src: `/api/devices/${a.on[0]}/icons/${encodeURIComponent(a.id)}` });
+        img.onload = () => pic.replaceChildren(img);
+        pic.append(img); img.onerror = () => img.remove();
+        a.tile = h("button", { type: "button", onclick: () => { openTray(null); together({ action: "open_app", app: a.id }, a.on); } }, pic, h("span", {}, a.name), a.on.length < to.length ? h("span", { className: "soft" }, `${a.on.length}/${to.length}`) : null);
+      }
+      fill();
+    });
+    return [find, grid];
+  },
+  text() {
+    const text = h("textarea", { rows: 3, placeholder: T.typeHere, ariaLabel: T.typeHere, autofocus: true });
+    return h("form", { style: "display:grid;gap:10px;justify-items:end", onsubmit: async e => { e.preventDefault(); if (text.value && await together({ action: "type", text: text.value })) { text.value = ""; toast(T.typed); } } }, text, h("button", { className: "main" }, T.typeOn(targets().length)));
+  },
+  place() {
+    const go = async action => { if (await together(action)) { toast(action.action === "reset_location" ? T.placedBack : T.placed); openTray(null); refresh(); } };
+    const at = (latitude, longitude) => go({ action: "set_location", latitude, longitude }), own = h("input", { placeholder: T.where, ariaLabel: T.where, autocomplete: "off" });
+    return [h("div", { className: "row" }, T.cities.map(([name, a, b]) => h("button", { type: "button", onclick: () => at(a, b) }, name))),
+      h("form", { className: "row", onsubmit: e => { e.preventDefault(); const m = own.value.trim().match(/^(-?\d+(?:\.\d+)?)[,;\s]+(-?\d+(?:\.\d+)?)$/); m ? at(+m[1], +m[2]) : toast(T.badPlace); } }, h("div", { className: "grow" }, own), h("button", { className: "main" }, T.set), h("button", { type: "button", onclick: () => go({ action: "reset_location" }) }, T.real))];
+  },
+  ready() {
+    const mine = load("tasks", []), keep = list => { save("tasks", list); openTray("ready", true); }, use = text => { $("task").value = text; openTray(null); $("task").focus(); };
+    const pick = text => h("button", { type: "button", className: "grow", onclick: () => use(text) }, text);
+    return [h("div", { className: "list" }, mine.map(text => h("div", {}, pick(text), h("button", { type: "button", className: "quiet", onclick: () => keep(mine.filter(t => t !== text)) }, T.remove))), T.tasks.map(text => h("div", {}, pick(text)))),
+      h("div", {}, h("button", { type: "button", className: "quiet", onclick: () => { const text = $("task").value.trim(); if (!text) return toast(T.writeFirst); keep([text, ...mine.filter(t => t !== text)]); toast(T.kept); } }, T.keep))];
+  },
 };
-document.addEventListener("visibilitychange", () => drawStage());
 
-let marked = null;  // the newest step whose touch was shown
-function mark(action, fresh) {
-  const box = $("mark");
-  if (!box) return;
-  const flat = { down: [.5, .72, .5, .28], up: [.5, .28, .5, .72], right: [.85, .5, .15, .5], left: [.15, .5, .85, .5] }[action?.action === "scroll" && action.direction];
-  const [x1, y1, x2, y2] = flat || [action?.x1 ?? action?.x, action?.y1 ?? action?.y, action?.x2, action?.y2];
-  if (x1 == null) return box.replaceChildren();
-  const end = h("i"), pct = v => v * 100 + "%";
-  end.style.left = pct(x2 ?? x1); end.style.top = pct(y2 ?? y1);
-  box.innerHTML = x2 == null ? "" : `<svg><line x1="${+x1 * 100}%" y1="${+y1 * 100}%" x2="${+x2 * 100}%" y2="${+y2 * 100}%"/></svg>`;
-  box.append(end);
-  box.className = fresh ? "new" : "";
-  clearTimeout(mark.timer);
-  if (fresh) mark.timer = setTimeout(() => box.replaceChildren(), 2500);
-}
-const touches = a => a && (a.x != null || a.x1 != null || a.action === "scroll");
-function step(s) {
-  const word = s.action && T["a_" + s.action.action], bad = /^failed/.test(s.outcome || "");
-  const li = h("li", {}, h("b", {}, String(s.n)), h("div", {}, s.thought || "",
-    s.action ? h("span", { className: bad ? "did bad" : "did" }, [typeof word === "function" ? word(s.action) : word || s.action.action, /did not change/.test(s.outcome) ? T.unchanged : /^(ok|finished)$/.test(s.outcome || "ok") ? "" : s.outcome].filter(Boolean).join(", ")) : null));
-  if (touches(s.action)) { li.tabIndex = 0; li.onmouseenter = li.onfocus = () => mark(s.action); li.onmouseleave = li.onblur = () => mark(); }
-  return li;
-}
-async function drawStage() {
-  const d = state.devices.find(d => d.udid === open), seen = view === "stage" && !document.hidden;
-  $("tools").hidden = !d || d.status !== "ready";
-  for (const el of [$("typing"), $("tools").querySelector("[data-b=lock]")]) el.hidden = !!d && watchOnly(d);
-  paint($("live"), d && seen ? [d.udid, d.status, d.live_url, d.detail] : null, () => {
-    if (!d || !seen) return [];
-    const glass = h("div", { className: "glass" }), body = h("div", { className: "body" }, glass);
-    body.style.setProperty("--tint", tint(d.udid));
-    if (d.status !== "ready") glass.append(h("div", { className: "off" }, h("h2", {}, label(d)), h("p", {}, detail(d)), ...(d.detail.includes("Developer Mode") ? [devModeButton(d.udid)] : [])));
-    else if (d.live_url) glass.append(h("iframe", { src: d.live_url, title: label(d), allow: "clipboard-read; clipboard-write; autoplay; fullscreen" }));
-    else glass.append(touchable(d.udid), h("div", { id: "mark" }));
-    return [body];
-  });
-  if (!seen) return;
-  const mine = state.runs.filter(r => r.udid === open).slice(0, 5), at = open;
-  if ($("log").painted === lang + JSON.stringify(mine)) return;
-  const full = await Promise.all(mine.map(r => api("GET", `/runs/${r.id}`)));
-  if (open !== at) return;
-  paint($("log"), mine, () => full.length ? full.map((r, i) => h("section", { className: "run" },
-    h("div", { className: "row" }, stateOf(r), h("span", { className: "soft" }, [T.steps(r.step_count, r.max_steps), r.provider].join(" · "))),
-    h("h2", {}, r.task), r.result ? h("p", { className: "answer" }, r.result) : null, controls(r),
-    i ? h("details", {}, h("summary", { className: "soft" }, T.steps(r.step_count, r.max_steps)), steps(r)) : steps(r), h("p", { className: "soft" }, T.tokens(r.tokens_in + r.tokens_out))))
-    : [h("h2", {}, T.tryThese), ...ideas(false)]);
-  const last = full[0]?.steps.findLast(s => touches(s.action)), id = last && full[0].id + last.n;
-  if (id && marked !== null && id !== marked) mark(last.action, true);
-  marked = id || "";
-}
-const steps = r => h("ol", { className: "steps" }, ...r.steps.toReversed().map(step));
-function devModeButton(udid) {
-  const button = h("button", { type: "button", onclick: async () => {
-    if (!confirm(T.devModeAsk)) return;
-    button.disabled = true; button.textContent = T.devModeWait;
-    await attempt(() => api("POST", `/devices/${udid}/developer-mode`));
-    button.disabled = false; button.textContent = T.devMode;
-  } }, T.devMode);
-  return button;
-}
-function touchable(udid) {
-  const img = h("img", { src: `/api/devices/${udid}/live`, alt: "", draggable: false });
-  let from = null;
-  const at = e => { const b = img.getBoundingClientRect(), c = v => Math.min(Math.max(v, 0), 1); return [c((e.clientX - b.x) / b.width), c((e.clientY - b.y) / b.height)]; };
-  img.onpointerdown = e => { img.setPointerCapture(e.pointerId); from = [...at(e), e.timeStamp]; };
-  img.onpointercancel = () => { from = null; };
-  img.onpointerup = e => {
-    if (!from) return;
-    const [x1, y1, t] = from, [x2, y2] = at(e), held = (e.timeStamp - t) / 1000;
-    from = null;
-    if (Math.hypot(x2 - x1, y2 - y1) > .02) act({ action: "swipe", x1, y1, x2, y2, seconds: Math.min(Math.max(held, .1), 3) });
-    else act({ action: held > .5 ? "long_press" : "tap", x: x1, y: y1 });
-  };
-  return img;
-}
-
-// New task, and tasks kept for later
-function ideas(withSaved) {
-  const saved = stored("tasks", []), use = text => { $("task").value = text; $("ideas").hidePopover(); $("task").focus(); };
-  const keep = list => { localStorage.tasks = JSON.stringify(list); drawIdeas(); };
-  const button = text => h("button", { type: "button", className: "grow", onclick: () => use(text) }, text);
-  return [h("div", { className: "ideas" },
-    ...(withSaved ? saved.map(text => h("div", { className: "row" }, button(text), h("button", { type: "button", className: "plain", onclick: () => keep(saved.filter(t => t !== text)) }, T.removeTask))) : []), ...T.examples.map(button)),
-    withSaved ? h("button", { type: "button", onclick: () => { const text = $("task").value.trim(); if (!text) return $("task").focus(); keep([text, ...saved.filter(t => t !== text)]); toast(T.savedTask); } }, T.saveTask) : null];
-}
-function drawIdeas() { $("ideas").replaceChildren(h("h2", {}, T.ready), ...ideas(true)); }
-$("composer").onsubmit = e => {
+// ---- A task for all of them
+$("say").onsubmit = e => {
   e.preventDefault();
-  if (!state.providers.length) return openSettings();
+  if (!state.providers.length) return openModels();
+  const task = $("task").value.trim(), to = targets(), able = to.filter(u => !watchOnly(phone(u)));
+  if (!task) return $("task").focus();
+  if (!able.length) return toast(T.onlyWatch);
   localStorage.provider = $("provider").value;
   attempt(async () => {
-    await api("POST", "/runs", { udids: targets(), task: $("task").value, provider: $("provider").value, approval: $("approval").value, max_steps: +$("steps").value });
+    await api("POST", "/runs", { udids: able, task, provider: $("provider").value, approval: $("approval").value, max_steps: 60 });
     $("task").value = "";
+    if (able.length < to.length) toast(T.skipped(to.length - able.length));
+    if (!side && innerWidth > 1100) openSide(true);
     refresh();
   });
 };
-$("task").onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("composer").requestSubmit(); };
-$("start").onclick = e => { if (!state.providers.length) { e.preventDefault(); openSettings(); } };
-$("all").onclick = () => { if (picked.size) picked.clear(); else state.devices.forEach(d => picked.add(d.udid)); draw(); };
-$("stopall").onclick = () => attempt(async () => { await api("POST", "/stop_all"); refresh(); });
-$("size").oninput = e => { localStorage.size = e.target.value; draw(); };
-$("lang").onclick = () => { localStorage.lang = lang = lang === "pl" ? "en" : "pl"; translate(); draw(); drawStage(); };
+$("task").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("say").requestSubmit(); } };
+$("approval").value = localStorage.approval || "risky";
+$("approval").onchange = e => { localStorage.approval = e.target.value; };
 
-// Location, for the ticked phones or the one on the stage
-async function gps(action) {
-  const done = await Promise.allSettled(targets().map(udid => api("POST", `/devices/${udid}/act`, action)));
-  const failed = done.find(r => r.status === "rejected");
-  toast(failed ? detail({ detail: failed.reason.message }) : T.gpsDone(done.length));
-  refresh();
+// ---- Activity: one entry per task, one line per phone
+function openSide(on) { side = on; $("side").classList.toggle("shut", !on); $("openside").ariaPressed = on; draw(); }
+$("openside").onclick = () => openSide(!side);
+function drawSide() {
+  if (!side) return;
+  const runs = hands?.length === 1 ? state.runs.filter(r => r.udid === hands[0]) : state.runs, batches = [];
+  for (const r of runs.slice(0, 200)) { const b = batches.at(-1); b && b[0].task === r.task && Math.abs(b[0].created - r.created) < 3 ? b.push(r) : batches.push([r]); }
+  const shown = batches.slice(0, 25), box = $("side").firstElementChild;
+  for (const r of shown.flat()) if (opened.has(r.id) && full[r.id]?.at !== r.step_count + r.status) { full[r.id] = { at: r.step_count + r.status, steps: full[r.id]?.steps }; api("GET", `/runs/${r.id}`).then(x => { full[r.id].steps = x.steps; drawSide(); }, () => {}); }
+  paint(box, [shown.map(b => b.map(r => [r.id, r.status, r.pausing, r.step_count, r.result, titleOf(r), opened.has(r.id) && full[r.id]?.steps?.length])), hands], () => shown.length ? shown.map(batch) : h("p", { className: "soft" }, T.noRuns));
 }
-$("gps").onsubmit = e => {
-  e.preventDefault();
-  const found = $("place").value.trim().match(/^(-?\d+(?:\.\d+)?)[,;\s]+(-?\d+(?:\.\d+)?)$/);
-  found ? gps({ action: "set_location", latitude: +found[1], longitude: +found[2] }) : toast(T.gpsBad);
+function batch(runs) {
+  const going = runs.filter(r => !FINAL.includes(r.status)), pausing = going.length && going.every(r => r.pausing || r.status === "queued");
+  const each = command => attempt(async () => { await Promise.all(going.filter(r => command === "stop" || r.status !== "queued").map(r => api("POST", `/runs/${r.id}/${command}`))); refresh(); });
+  return h("section", { className: "batch" }, h("div", {}, h("p", { className: "soft small" }, `${new Date(runs[0].created * 1000).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" })} · ${T.doneOf(runs.length - going.length, runs.length)}`), h("h2", {}, runs[0].task)),
+    h("div", { className: "row" }, going.length ? [h("button", { onclick: () => each(pausing ? "resume" : "pause") }, pausing ? T.resume : T.pause), h("button", { className: "bad", onclick: () => each("stop") }, T.stop)]
+      : [h("button", { onclick: () => { hands = null; picked.clear(); runs.forEach(r => phone(r.udid) && picked.add(r.udid)); $("task").value = runs[0].task; $("task").focus(); draw(); } }, T.again), h("button", { onclick: () => navigator.clipboard.writeText(runs.map(r => [titleOf(r), T["s_" + r.status], inWords(r.result)].map(v => v.replace(/\s+/g, " ")).join("\t")).join("\n")).then(() => toast(T.copied)) }, T.copy)]),
+    runs.map(r => {
+      const s = h("em", {}, T["s_" + r.status]), el = h("details", { className: "res", open: opened.has(r.id) }, h("summary", {}, h("span", { className: "name" }, titleOf(r), s), h("span", { className: "small" }, inWords(r.result) || r.last?.thought || "")));
+      s.dataset.s = r.status;
+      if (opened.has(r.id) && full[r.id]?.steps) el.append(h("ol", { className: "steps" }, full[r.id].steps.toReversed().map(step), h("li", {}, h("span"), h("small", {}, T.tokens(r.tokens_in + r.tokens_out)))));
+      el.ontoggle = () => { if (el.open === opened.has(r.id)) return; el.open ? opened.add(r.id) : opened.delete(r.id); drawSide(); };
+      return el;
+    }));
+}
+function step(s) {
+  const w = s.action && T["a_" + s.action.action];
+  return h("li", {}, h("span", {}, String(s.n)), h("div", {}, s.thought || "", s.action ? h("small", {}, [typeof w === "function" ? w(s.action) : w || s.action.action, /did not change/.test(s.outcome) ? T.unchanged : /^(ok|finished)$/.test(s.outcome || "ok") ? "" : s.outcome].filter(Boolean).join(", ")) : null));
+}
+
+function draw() { drawWall(); drawTop(); drawIsland(); drawSide(); }
+async function refresh() {
+  try { state = await api("GET", "/state"); if (hands && !(hands = hands.filter(u => isReady(phone(u)))).length) hands = null; draw(); }
+  catch (e) { console.error(e); $("filters").painted = null; $("filters").textContent = e.message; }
+}
+
+// ---- Sheets
+for (const b of all("[data-close]")) b.onclick = () => b.closest("dialog").close();
+for (const d of all("dialog")) d.onclick = e => { if (e.target === d) d.close(); };
+$("openguide").onclick = () => {
+  $("can").replaceChildren(state.devices.length ? h("table", {}, h("tr", {}, T.c.map(t => h("th", { scope: "col" }, t))), state.devices.map(d => h("tr", {}, h("td", {}, title(d), h("div", { className: "soft small" }, d.ios && d.ios !== "demo" ? "iOS " + d.ios : "")),
+    isReady(d) ? [true, true, !watchOnly(d)].map(ok => h("td", {}, ok ? T.yes : T.no)) : h("td", { colSpan: 3 }, T.notYet)))) : h("p", { className: "soft" }, T.noPhonesText));
+  $("guide").showModal();
 };
-$("gpsreset").onclick = () => gps({ action: "reset_location" });
-
-// Guide: what the phones that are plugged in right now can do
-function drawCan() {
-  const rows = state.devices.map(d => [label(d), d.ios, d.status === "ready", watchOnly(d), d.udid]);
-  paint($("can"), rows, () => rows.length ? [h("table", {}, h("tr", {}, ...[T.cPhone, T.cSee, T.cApps, T.cGps, T.cTouch].map(t => h("th", { scope: "col" }, t))),
-    ...rows.map(([name, ios, ready, watch, udid]) => h("tr", {}, h("td", {}, dot(udid), ` ${name}`, h("div", { className: "soft" }, ios && ios !== "demo" ? `iOS ${ios}` : "")),
-      ...(ready ? [true, true, true, !watch].map(ok => h("td", { className: ok ? "" : "no" }, ok ? T.yes : T.no)) : [h("td", { colSpan: 4 }, T.cNow)]))))] : [h("p", { className: "soft" }, T.noPhonesText)]);
-}
 for (const pre of all("pre")) {
   pre.textContent = pre.textContent.trim().replaceAll("PANEL", location.origin);
-  const box = h("div", { className: "code" });
+  const box = h("div", { className: "code" }), b = h("button", { type: "button", onclick: () => navigator.clipboard.writeText(pre.textContent).then(() => toast(T.copied)) });
+  b.dataset.t = "copyCode";
   pre.replaceWith(box);
-  const button = h("button", { type: "button", onclick: () => navigator.clipboard.writeText(pre.textContent).then(() => { button.textContent = T.copied; setTimeout(() => { button.textContent = T.copy; }, 1500); }) });
-  button.dataset.t = "copy";
-  box.append(pre, button);
+  box.append(pre, b);
 }
-
-// Models
 const form = $("pform");
-function openSettings() { form.hidden = true; editing = null; drawProviders(); $("settings").showModal(); }
-$("opensettings").onclick = openSettings;
-$("closesettings").onclick = () => $("settings").close();
-function drawProviders() { $("plist").replaceChildren(...state.providers.map(p => h("button", { onclick: () => edit(p.id, p, true) }, p.name))); }
+function openModels() { $("models").showModal(); const first = state.providers[0]; first ? edit(first.id, first, true) : edit("claude", presets.claude, false); }
+$("openmodels").onclick = openModels;
 function edit(id, p, exists) {
-  editing = { id, type: p.type };
-  form.hidden = false;
+  editing = { id, type: p.type, exists };
   for (const key of ["name", "base_url", "model", "coords", "max_parallel"]) form.elements[key].value = p[key] ?? "";
   form.elements.api_key.value = "";
   form.elements.api_key.placeholder = p.has_key ? T.keyKept : T.keyHint;
@@ -806,43 +925,31 @@ function edit(id, p, exists) {
   $("phint").textContent = T["h_" + p.type] || (/:11434/.test(p.base_url) ? T.h_ollama : "");
   $("pdelete").hidden = !exists;
   $("presult").textContent = "";
-  $("models").replaceChildren();
+  $("mlist").replaceChildren();
+  const button = (label, on, click) => { const b = h("button", { type: "button", onclick: click }, label); b.ariaPressed = on; return b; };
+  $("plist").replaceChildren(...state.providers.map(p => button(p.name, exists && p.id === id, () => edit(p.id, p, true))));
+  $("presets").replaceChildren(...Object.entries(presets).map(([key, p]) => button(p.name, !exists && id.replace(/-\d+$/, "") === key, () => { let free = key, n = 2; while (state.providers.some(x => x.id === free)) free = `${key}-${n++}`; edit(free, p, false); })));
 }
-$("preset").onchange = e => {
-  const p = presets[e.target.value];
-  if (!p) return;
-  let id = e.target.value, n = 2;
-  while (state.providers.some(x => x.id === id)) id = `${e.target.value}-${n++}`;
-  edit(id, p, false);
-  e.target.value = "";
-};
 const values = () => ({ ...Object.fromEntries(new FormData(form)), type: editing.type });
-form.onsubmit = e => {
-  e.preventDefault();
-  attempt(async () => { await api("PUT", `/providers/${editing.id}`, values()); await refresh(); drawProviders(); edit(editing.id, state.providers.find(p => p.id === editing.id), true); $("presult").textContent = T.saved; });
-};
+form.onsubmit = e => { e.preventDefault(); attempt(async () => { await api("PUT", `/providers/${editing.id}`, values()); await refresh(); edit(editing.id, state.providers.find(p => p.id === editing.id), true); $("presult").textContent = T.saved; }); };
 async function tryOut(button, command, before, after) {
   button.disabled = true;
   $("presult").textContent = before;
-  try { $("presult").textContent = after(await api("POST", `/providers/${editing.id}/${command}`, values())); }
-  catch (e) { $("presult").textContent = e.message; }
+  try { $("presult").textContent = after(await api("POST", `/providers/${editing.id}/${command}`, values())); } catch (e) { $("presult").textContent = e.message; }
   button.disabled = false;
 }
-$("loadmodels").onclick = e => tryOut(e.target, "models", "…", names => { $("models").replaceChildren(...names.map(value => h("option", { value }))); return names.length ? T.modelsLoaded(names.length) : T.noList; });
-$("ptest").onclick = e => tryOut(e.target, "check", T.testing, r => {
-  if (!r.ok) return T.testBad(r.answer);
-  if (r.coords === form.elements.coords.value) return T.testOk;
-  form.elements.coords.value = r.coords;
-  return T.testCoords;
-});
-$("pdelete").onclick = () => attempt(async () => { await api("DELETE", `/providers/${editing.id}`); await refresh(); form.hidden = true; drawProviders(); });
-
+$("pmodels").onclick = e => tryOut(e.target, "models", "…", list => { $("mlist").replaceChildren(...list.map(value => h("option", { value }))); return list.length ? T.found(list.length) : T.noList; });
+$("ptest").onclick = e => tryOut(e.target, "check", T.testing, r => { if (!r.ok) return T.testBad(r.answer); if (r.coords === form.elements.coords.value) return T.testOk; form.elements.coords.value = r.coords; return T.testCoords; });
+$("pdelete").onclick = () => attempt(async () => { await api("DELETE", `/providers/${editing.id}`); await refresh(); const p = state.providers[0]; p ? edit(p.id, p, true) : edit("claude", presets.claude, false); });
 
 translate();
+$("tray").firstElementChild.inert = true;
 (async () => {
+  attempt(async () => { presets = await api("GET", "/presets"); });
+  await refresh();
   previews();
-  attempt(async () => { presets = await api("GET", "/presets"); translate(); });
-  for (;;) { await refresh(); await new Promise(r => setTimeout(r, 1000)); }
+  for (let i = 0; i < 3; i++) closeUps();
+  for (;;) { await new Promise(r => setTimeout(r, 1000)); await refresh(); }
 })();
 </script>
 </body>

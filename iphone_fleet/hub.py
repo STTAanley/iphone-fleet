@@ -340,6 +340,27 @@ def build_app(hub, port):
             raise HTTPException(502, f"{type(e).__name__}: {e}"[:300]) from None
         return {"ok": True}
 
+    icons = {}  # bundle id -> PNG, the same on every phone
+
+    @app.get("/api/devices/{udid}/icons/{bundle_id}")
+    async def icon(udid: str, bundle_id: str):
+        if bundle_id not in icons:
+            icons[bundle_id] = (await hub.device(udid).call("GET", f"/icon/{bundle_id}")).content
+        return Response(icons[bundle_id], media_type="image/png")
+
+    @app.post("/api/act")
+    async def act_together(request: Request):
+        """The same action on many phones at the same time. Returns {udid: null, or what went wrong}."""
+        body = await request.json()
+        if not isinstance(body.get("udids"), list) or not isinstance(body.get("action"), dict):
+            raise HTTPException(400, "udids must be a list and action an object")
+        devices = [hub.device(udid) for udid in dict.fromkeys(body["udids"])]
+        done = await asyncio.gather(*(d.act(body["action"]) for d in devices), return_exceptions=True)
+        return {
+            d.udid: getattr(e, "detail", None) or str(e) if isinstance(e, Exception) else None
+            for d, e in zip(devices, done, strict=True)
+        }
+
     @app.post("/api/devices/{udid}/act")
     async def act(udid: str, request: Request):
         await hub.device(udid).act(await request.json())

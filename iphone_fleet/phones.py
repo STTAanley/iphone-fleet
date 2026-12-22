@@ -11,10 +11,12 @@ which is why pyproject.toml pins the exact version.
 import asyncio
 import base64
 import contextlib
+import io
 import json
 import time
 
 from packaging.version import Version
+from PIL import Image
 
 NATIVE_MIN_IOS = Version("27.0")
 DIRECT_MIN_IOS = Version("17.0")
@@ -55,6 +57,13 @@ class Phone:
     async def apps(self):
         """Installed apps as {display name: bundle id}."""
         raise NotImplementedError
+
+    async def icon(self, bundle_id):
+        """The app's icon as PNG."""
+        from pymobiledevice3.services.springboard import SpringBoardServicesService
+
+        async with SpringBoardServicesService(self.provider) as springboard:
+            return await springboard.get_icon_pngdata(bundle_id)
 
     async def drag(self, x1, y1, x2, y2, seconds):
         raise NotImplementedError
@@ -169,6 +178,10 @@ def _number(a, key, low, high):
     if not low <= value <= high:  # also rejects NaN
         raise ValueError(f"{key} must be between {low} and {high}")
     return value
+
+
+def _is_black(picture):
+    return all(high < 6 for _, high in Image.open(io.BytesIO(picture)).convert("RGB").getextrema())
 
 
 def _unit(a, key):
@@ -345,9 +358,14 @@ class DirectPhone(Phone):
 
     async def button(self, name):
         usage = {"home": 0x40, "lock": 0x30, "volume-up": 0xE9, "volume-down": 0xEA}[name]
-        for state in (1, 2):  # down, up
-            await self._use(self.finger.send_button(0x0C, usage, state))
-            await asyncio.sleep(0.06)
+        # On a sleeping phone the first press lights it up, the second unlocks it and the third goes home
+        times = 3 if name == "home" and await asyncio.to_thread(_is_black, await self.image()) else 1
+        for i in range(times):
+            if i:
+                await asyncio.sleep(0.9)
+            for state in (1, 2):  # down, up
+                await self._use(self.finger.send_button(0x0C, usage, state))
+                await asyncio.sleep(0.06)
 
     async def launch(self, bundle_id):
         from pymobiledevice3.remote.core_device.app_service import AppServiceService

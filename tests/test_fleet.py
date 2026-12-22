@@ -1,6 +1,7 @@
 """Runs the real hub with simulated phones and a scripted stand-in for the AI provider."""
 
 import asyncio
+import io
 import json
 import os
 import subprocess
@@ -11,6 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import httpx
 import pytest
+from PIL import Image
 
 from iphone_fleet.agent import parse_reply
 from iphone_fleet.hub import free_port
@@ -70,7 +72,7 @@ def test_native_touch_revives_the_stream_and_the_input_channel():
 
 def test_direct_touch_marks_edge_swipes_and_reports_a_lost_service():
     class Finger:
-        edges = []
+        edges, sent = [], []
 
         async def drag(self, *path, edge):
             self.edges.append(edge)
@@ -79,7 +81,7 @@ def test_direct_touch_marks_edge_swipes_and_reports_a_lost_service():
             raise ConnectionError("the phone closed the channel")
 
         async def send_button(self, page, usage, state):
-            pass
+            self.sent.append(usage)
 
     async def scenario():
         phone = DirectPhone("x", 0)
@@ -90,6 +92,13 @@ def test_direct_touch_marks_edge_swipes_and_reports_a_lost_service():
         assert phone.awake_until > time.monotonic()  # a phone in use stays lit
         await phone.act({"action": "button", "button": "lock"})
         assert phone.awake_until == 0  # and a locked one stays dark
+        for color, presses in (("black", 3), ("white", 1)):  # a sleeping phone has to be woken and unlocked first
+            picture = io.BytesIO()
+            Image.new("RGB", (8, 8), color).save(picture, "PNG")
+            phone.image = lambda picture=picture: asyncio.sleep(0, picture.getvalue())
+            Finger.sent.clear()
+            await phone.act({"action": "button", "button": "home"})
+            assert Finger.sent == [0x40] * presses * 2  # down and up
         with pytest.raises(ConnectionError):
             await phone.act({"action": "tap", "x": 0.5, "y": 0.5})
         assert isinstance(phone.broken.exception(), ConnectionError)  # run() sees this and reconnects
@@ -289,6 +298,17 @@ def test_location(hub):
     wait(lambda: place() == [-33.8568, 151.2153])
     assert act(action="reset_location") == 200
     wait(lambda: place() is None)
+
+
+def test_one_action_on_many_phones(hub):
+    both = ["demo-01", "demo-02"]
+    place = {"action": "set_location", "latitude": 50, "longitude": 20}
+    assert hub.post("/api/act", json={"udids": both, "action": place}).json() == {"demo-01": None, "demo-02": None}
+    wait(lambda: all(d["location"] == [50, 20] for d in hub.get("/api/state").json()["devices"]))
+    wrong = hub.post("/api/act", json={"udids": both, "action": {"action": "tap", "x": 7, "y": 0}}).json()
+    assert set(wrong) == set(both) and all("between 0 and 1" in e for e in wrong.values())
+    assert hub.post("/api/act", json={"udids": ["nobody"], "action": place}).status_code == 404
+    assert hub.post("/api/act", json={"udids": both, "action": {"action": "reset_location"}}).status_code == 200
 
 
 def test_live_stream(hub):

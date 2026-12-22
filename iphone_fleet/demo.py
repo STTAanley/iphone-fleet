@@ -3,11 +3,18 @@
 import asyncio
 import io
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from .phones import Phone
 
 W, H = 390, 844
+WALLPAPERS = [
+    ("#ff9e7d", "#3b1d5e"),
+    ("#7de0ff", "#14306b"),
+    ("#ffd27d", "#8a2f4b"),
+    ("#9ef0c4", "#0f4a55"),
+    ("#d8b4ff", "#2b2a78"),
+]
 APPS = {"Notes": "#f7c948", "Settings": "#8e8e93", "Messages": "#34c759"}
 
 
@@ -29,6 +36,9 @@ class DemoPhone(Phone):
         self.draft = ""
         self.focused = False
         self.wifi = True
+        top, bottom = WALLPAPERS[int(udid.split("-")[1]) % len(WALLPAPERS)]
+        shade = Image.radial_gradient("L").resize((W * 2, H + 300)).crop((W // 2, 300, W // 2 + W, H + 300))
+        self.wallpaper = ImageOps.colorize(shade, top, bottom)
 
     async def run(self):
         self.status = "ready"
@@ -65,7 +75,7 @@ class DemoPhone(Phone):
         self.draft, self.focused = "", False
 
     async def image(self):
-        img = Image.new("RGB", (W, H), "#1c3d6e" if self.app is None else "#f2f2f7")
+        img = self.wallpaper.copy() if self.app is None else Image.new("RGB", (W, H), "#f2f2f7")
         d = ImageDraw.Draw(img)
         d.text((20, 14), "9:41", fill="white" if self.app is None else "black", font=_font(16))
         if self.app:

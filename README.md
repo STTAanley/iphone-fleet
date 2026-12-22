@@ -7,8 +7,10 @@ Gemini, any OpenAI-compatible service, and local models through Ollama or LM Stu
 
 ![The panel with simulated phones](docs/panel.jpg)
 
-- **See everything.** Every phone's screen side by side. Click one for a live picture, a log of each step with the
-  AI's reason for it, and a mark where it touched the screen.
+- **Control many at once.** Select phones and one click, swipe, key, app or location goes to all of them. Or write one task
+  and every phone gets its own AI, with the results collected in one list.
+- **See everything.** Every phone's screen side by side, as large as fits, with a mark where the AI touches and a log of
+  each step with its reason.
 - **Stay in charge.** Pause, stop one phone or stop them all. Touch the live picture to take over. By default the AI
   asks you before steps it considers risky, such as sending, buying or deleting.
 - **Location.** Set a simulated GPS position on the selected phones, and return to the real one.
