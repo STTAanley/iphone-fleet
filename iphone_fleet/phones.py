@@ -1,6 +1,6 @@
 """The ways to see and touch one iPhone. Every coordinate here is a 0..1 fraction of the screen.
 
-DirectPhone  iOS 17-26  Apple's developer services, nothing is installed on the phone
+DirectPhone  iOS 17.4+  Apple's developer services, nothing is installed on the phone
 NativePhone  iOS 27+    the same, with touch and picture through Apple's screen mirroring
 WdaPhone     iOS 15-16  WebDriverAgent, which must be signed and installed once
 
@@ -226,6 +226,8 @@ class DirectPhone(Phone):
 
         async with await _connect(self):
             pass
+        if Version(self.ios) < Version("17.4"):  # the first iOS that opens this tunnel over USB
+            raise NeedsAction(f"iOS {self.ios} does not accept touches from a computer, update the phone")
         self.detail = "Opening the tunnel"
         async with UserspaceRsdTunnel(serial=self.udid) as self.rsd:
             self.detail = "Mounting Apple's developer image (the first time downloads it)"
@@ -250,8 +252,11 @@ class DirectPhone(Phone):
 
     async def act(self, a):
         locking = a.get("action") == "button" and a.get("button") == "lock"
-        self.awake_until = 0 if locking else time.monotonic() + 300
-        await super().act(a)
+        self.awake_until = 0  # no Shift in the middle of a gesture or a paste
+        try:
+            await super().act(a)
+        finally:
+            self.awake_until = 0 if locking else time.monotonic() + 300
 
     async def _stay_connected(self):
         """Keep a phone in use lit, and raise as soon as it is gone or a service of it died."""

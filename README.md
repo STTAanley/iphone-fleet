@@ -41,10 +41,10 @@ The panel opens at http://127.0.0.1:8787. To look around without a phone, run `i
 | iOS | How it is controlled | Installed on the phone |
 | --- | --- | --- |
 | 27 and newer | Apple's own screen mirroring channel | nothing |
-| 17 to 26 | Apple's developer services | nothing |
+| 17.4 to 26 | Apple's developer services | nothing |
 | 15 and 16 | WebDriverAgent | [a helper app, once](docs/webdriveragent.md) |
 
-On iOS 17 to 26 the live picture is a few frames per second. iOS 27 streams video.
+On iOS 17.4 to 26 the live picture is a few frames per second. iOS 27 streams video.
 
 For many phones use powered USB hubs. If phones stop appearing after a dozen or so, connect the next hub to another USB
 controller. Each phone takes about 100 MB of memory on the computer.

@@ -162,11 +162,13 @@ def hub(tmp_path_factory):
         except httpx.HTTPError:
             return False
 
-    wait(up, 40)
-    assert http.put("/api/providers/fake", json=provider).status_code == 200
-    http.port, http.home, http.provider = port, home, provider
-    yield http
-    process.terminate()
+    try:
+        wait(up, 40)
+        assert http.put("/api/providers/fake", json=provider).status_code == 200
+        http.port, http.home, http.provider = port, home, provider
+        yield http
+    finally:
+        process.terminate()
 
 
 def wait(condition, seconds=20):

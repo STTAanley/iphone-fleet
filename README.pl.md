@@ -43,10 +43,10 @@ Panel otworzy się pod adresem http://127.0.0.1:8787. Żeby go obejrzeć bez tel
 | iOS | Sposób sterowania | Co trzeba zainstalować na telefonie |
 | --- | --- | --- |
 | 27 i nowsze | kanał Apple do udostępniania ekranu | nic |
-| 17 do 26 | usługi deweloperskie Apple | nic |
+| 17.4 do 26 | usługi deweloperskie Apple | nic |
 | 15 i 16 | WebDriverAgent | [aplikację pomocniczą, jednorazowo](docs/webdriveragent.md) |
 
-Na iOS 17 do 26 obraz na żywo ma kilka klatek na sekundę. iOS 27 przesyła wideo.
+Na iOS 17.4 do 26 obraz na żywo ma kilka klatek na sekundę. iOS 27 przesyła wideo.
 
 Przy wielu telefonach użyj hubów USB z własnym zasilaniem. Jeśli po kilkunastu kolejne się nie pojawiają, podłącz
 następny hub do innego kontrolera USB. Każdy telefon zajmuje na komputerze około 100 MB pamięci.

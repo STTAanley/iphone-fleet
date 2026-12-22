@@ -4,7 +4,7 @@ On iOS 15 and 16 the screen cannot be touched from a computer without a helper a
 [WebDriverAgent](https://github.com/appium/WebDriverAgent), the open source one that Appium uses. It has to be signed
 with an Apple account and installed once per phone. iPhone Fleet finds it and starts it by itself after that.
 
-iPhones with iOS 17 or newer do not need any of this.
+iPhones with iOS 17.4 or newer do not need any of this.
 
 ## With a paid Apple Developer account (best for many phones)
 
