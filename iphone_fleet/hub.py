@@ -21,6 +21,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 
 from . import agent, llm
+from .phones import enable_developer_mode
 
 log = logging.getLogger("hub")
 HOME = Path(os.environ.get("IPHONE_FLEET_HOME", Path.home() / ".iphone-fleet"))
@@ -319,6 +320,19 @@ def build_app(hub, port):
     @app.get("/api/devices/{udid}/apps")
     async def apps(udid: str):
         return await hub.device(udid).apps()
+
+    @app.post("/api/devices/{udid}/developer-mode")
+    async def developer_mode(udid: str):
+        # Done here because the phone's own process ends when the phone restarts
+        hub.device(udid)
+        try:
+            await enable_developer_mode(udid)
+        except ValueError:
+            raise
+        except Exception as e:
+            log.exception("developer mode")
+            raise HTTPException(502, f"{type(e).__name__}: {e}"[:300]) from None
+        return {"ok": True}
 
     @app.post("/api/devices/{udid}/act")
     async def act(udid: str, request: Request):

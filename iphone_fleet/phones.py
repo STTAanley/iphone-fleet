@@ -2,7 +2,7 @@
 
 DirectPhone  iOS 17.4+  Apple's developer services, nothing is installed on the phone
 NativePhone  iOS 27+    the same, with touch and picture through Apple's screen mirroring
-WdaPhone     iOS 15-16  WebDriverAgent, which must be signed and installed once
+WdaPhone     iOS 15-16  WebDriverAgent, which must be signed and installed once; watching works without it
 
 This file is the only one that touches pymobiledevice3, including some of its private methods,
 which is why pyproject.toml pins the exact version.
@@ -26,6 +26,7 @@ SCROLLS = {  # finger path that reveals content in the named direction
 }
 BUTTONS = ("home", "lock", "volume-up", "volume-down")
 KEYS = ("enter", "backspace")
+NO_TOUCH = "only shows its screen, opens apps and changes location. Touch and typing need WebDriverAgent"
 
 
 class NeedsAction(Exception):
@@ -193,6 +194,23 @@ async def _connect(phone):
             await AmfiService(lockdown).reveal_developer_mode_option_in_ui()
         raise NeedsAction("Turn on Settings > Privacy & Security > Developer Mode, then restart the phone")
     return lockdown
+
+
+async def enable_developer_mode(udid):
+    """Turn Developer Mode on, which restarts the phone. Takes about half a minute."""
+    from pymobiledevice3.exceptions import DeviceHasPasscodeSetError
+    from pymobiledevice3.lockdown import create_using_usbmux
+    from pymobiledevice3.services.amfi import AmfiService
+
+    async with await create_using_usbmux(serial=udid, connection_type="USB", pair_timeout=60) as lockdown:
+        if await lockdown.get_developer_mode_status():
+            return
+        try:
+            await AmfiService(lockdown).enable_developer_mode()
+        except DeviceHasPasscodeSetError:
+            raise ValueError(
+                "The phone has a passcode, so Developer Mode can only be turned on in its Settings"
+            ) from None
 
 
 async def _mount(provider):
@@ -442,16 +460,16 @@ class NativePhone(DirectPhone):
 class WdaPhone(Phone):
     MJPEG_PORT = 9100
 
-    async def run(self):
-        from pymobiledevice3.remote.userspace_tunnel import UserspaceRsdTunnel
+    wda = None  # stays None without WebDriverAgent: the phone can then be watched, but not touched
 
+    async def run(self):
+        async with await _connect(self) as lockdown:
+            self.detail = "Mounting Apple's developer image (the first time downloads it)"
+            await _mount(lockdown)
+        # The services in the image are only offered to connections made after it was mounted
         async with await _connect(self) as self.lockdown:
-            if Version(self.ios) >= Version("17.0"):
-                self.detail = "Opening the tunnel"
-                async with UserspaceRsdTunnel(serial=self.udid) as rsd:
-                    await self._serve(rsd)
-            else:
-                await self._serve(self.lockdown)
+            self.provider = self.lockdown
+            await self._serve(self.lockdown)
 
     async def _serve(self, provider):
         from pymobiledevice3.services.dvt.testmanaged.xcuitest import TestConfig, XCUITestService
@@ -461,10 +479,8 @@ class WdaPhone(Phone):
         async with InstallationProxyService(self.lockdown) as proxy:
             runner = next((b for b in await proxy.get_apps() if "WebDriverAgentRunner" in b), None)
         if not runner:
-            raise NeedsAction(f"iOS {self.ios} needs WebDriverAgent installed once, see docs/webdriveragent.md")
-        self.detail = "Mounting Apple's developer image (the first time downloads it)"
-        await _mount(provider)
-        self.provider = provider
+            await self._watch_only(provider)
+            return
         self.detail = "Starting WebDriverAgent"
         test = asyncio.create_task(XCUITestService(provider).run(await TestConfig.create_for(provider, runner)))
         self.wda = WdaServiceClient(self.lockdown, timeout=20)
@@ -477,6 +493,18 @@ class WdaPhone(Phone):
             test.cancel()
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await test
+
+    async def _watch_only(self, provider):
+        from pymobiledevice3.services.dvt.instruments.dvt_provider import DvtProvider
+        from pymobiledevice3.services.dvt.instruments.process_control import ProcessControl
+        from pymobiledevice3.services.dvt.instruments.screenshot import Screenshot
+
+        async with DvtProvider(provider) as dvt, Screenshot(dvt) as self.camera, ProcessControl(dvt) as self.starter:
+            self.one_photo = asyncio.Lock()
+            self.status, self.detail = "ready", f"iOS {self.ios} {NO_TOUCH}"
+            while True:
+                await asyncio.sleep(5)
+                await asyncio.wait_for(self.image(), 15)  # raises when the phone is gone
 
     async def _wait_for_wda(self, test):
         for _ in range(120):
@@ -495,10 +523,15 @@ class WdaPhone(Phone):
         size = await self.wda.get_window_size()
         self.size = size["width"], size["height"]
 
+    def _need_wda(self):
+        if self.wda is None:
+            raise ValueError(f"iOS {self.ios} {NO_TOUCH}")
+
     async def _call(self, path, payload):
         """POST to the session, opening a new one when WebDriverAgent has dropped it."""
         from pymobiledevice3.exceptions import WdaError
 
+        self._need_wda()
         for attempt in (1, 2):
             try:
                 return await self.wda._request_json("POST", f"/session/{self.wda.session_id}{path}", payload)
@@ -508,12 +541,16 @@ class WdaPhone(Phone):
                 await self._new_session()
 
     async def image(self):
+        if self.wda is None:
+            async with self.one_photo:
+                return await self.camera.get_screenshot()
         return base64.b64decode((await self.wda._request_json("GET", "/screenshot"))["value"])
 
     async def apps(self):
         return await _list_apps(self.lockdown)
 
     async def drag(self, x1, y1, x2, y2, seconds):
+        self._need_wda()
         w, h = self.size
 
         def move(x, y, ms):
@@ -541,7 +578,9 @@ class WdaPhone(Phone):
         await self.type({"enter": "\n", "backspace": "\b"}[name])
 
     async def button(self, name):
-        if name == "home":
+        if name == "home" and self.wda is None:
+            await self.starter.launch("com.apple.springboard", kill_existing=False)
+        elif name == "home":
             await self.wda._request_json("POST", "/wda/homescreen", {})
         elif name == "lock":
             await self._call("/wda/lock", {})
@@ -549,10 +588,17 @@ class WdaPhone(Phone):
             await self._call("/wda/pressButton", {"name": {"volume-up": "volumeUp", "volume-down": "volumeDown"}[name]})
 
     async def launch(self, bundle_id):
+        if self.wda is None:
+            await self.starter.launch(bundle_id, kill_existing=False)
+            return
         await self._call("/wda/apps/launch", {"bundleId": bundle_id})
 
     async def frames(self):
         """WebDriverAgent's own MJPEG stream, split into JPEG frames."""
+        if self.wda is None:
+            async for frame in super().frames():
+                yield frame
+            return
         conn = await self.lockdown.create_service_connection(self.MJPEG_PORT)
         async with conn:
             await conn.sendall(b"GET / HTTP/1.1\r\nHost: localhost\r\n\r\n")

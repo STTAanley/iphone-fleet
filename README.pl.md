@@ -19,8 +19,9 @@ ChatGPT, Claude, Gemini, każdą usługą zgodną z OpenAI oraz z modelami lokal
 
 > **Stan: wczesna wersja.** Potwierdzone na prawdziwym iPhonie 11 z iOS 17.6.1: obraz na żywo, dotyk, pisanie,
 > otwieranie aplikacji, symulowana lokalizacja oraz zadania wykonane przez AI w Ustawieniach i Safari. 20 telefonów
-> naraz sprawdzono tylko na telefonach symulowanych. **iOS 18 i nowsze oraz iOS 15 i 16 nie zostały jeszcze potwierdzone
-> na prawdziwym urządzeniu.**
+> naraz sprawdzono tylko na telefonach symulowanych. Na iPhonie 8 z iOS 16.7.11 potwierdzono obraz i otwieranie
+> aplikacji, a dotyku przez WebDriverAgent jeszcze nie. **iOS 18 i nowsze nie były jeszcze sprawdzone na prawdziwym
+> urządzeniu.**
 
 ## Start
 
@@ -36,7 +37,8 @@ iphone-fleet
 Panel otworzy się pod adresem http://127.0.0.1:8787. Żeby go obejrzeć bez telefonu, uruchom `iphone-fleet --demo 20`.
 
 1. Podłącz iPhone'a, odblokuj go i stuknij *Zaufaj*.
-2. Gdy panel o to poprosi, włącz Ustawienia > Prywatność i ochrona > Tryb dewelopera.
+2. Gdy panel poprosi o tryb dewelopera, kliknij telefon i pozwól panelowi go włączyć. Na telefonie z kodem blokady trzeba
+   to zrobić ręcznie: Ustawienia > Prywatność i ochrona > Tryb dewelopera.
 3. Ustaw autoblokadę na *Nigdy*, bo zablokowanego telefonu nie da się obsługiwać.
 4. Dodaj dostawcę AI, zaznacz telefony i wpisz zadanie.
 
@@ -47,6 +49,8 @@ Panel otworzy się pod adresem http://127.0.0.1:8787. Żeby go obejrzeć bez tel
 | 15 i 16 | WebDriverAgent | [aplikację pomocniczą, jednorazowo](docs/webdriveragent.md) |
 
 Na iOS 17.4 do 26 obraz na żywo ma kilka klatek na sekundę. iOS 27 przesyła wideo.
+
+Na iOS 15 i 16 obraz, otwieranie aplikacji i lokalizacja działają bez aplikacji pomocniczej. Wymagają jej dotyk i pisanie.
 
 Przy wielu telefonach użyj hubów USB z własnym zasilaniem. Jeśli po kilkunastu kolejne się nie pojawiają, podłącz
 następny hub do innego kontrolera USB. Każdy telefon zajmuje na komputerze około 100 MB pamięci.

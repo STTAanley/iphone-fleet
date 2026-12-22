@@ -18,7 +18,8 @@ Gemini, any OpenAI-compatible service, and local models through Ollama or LM Stu
 
 > **Status: early.** Confirmed on a real iPhone 11 with iOS 17.6.1: the live picture, touch, typing, opening apps,
 > simulated location, and an AI carrying out tasks in Settings and Safari. 20 phones at once are tested with simulated
-> phones only. **iOS 18 and newer, and iOS 15 and 16, have not been confirmed on a real device yet.** Reports are welcome.
+> phones only. On an iPhone 8 with iOS 16.7.11 the picture and opening apps are confirmed, touch through WebDriverAgent is
+> not. **iOS 18 and newer have not been tried on a real device yet.** Reports are welcome.
 
 ## Start
 
@@ -34,7 +35,8 @@ iphone-fleet
 The panel opens at http://127.0.0.1:8787. To look around without a phone, run `iphone-fleet --demo 20`.
 
 1. Plug in an iPhone, unlock it and tap *Trust*.
-2. Turn on Settings > Privacy & Security > Developer Mode when the panel asks for it.
+2. When the panel asks for Developer Mode, click the phone and let the panel turn it on. A phone with a passcode has to
+   be set by hand: Settings > Privacy & Security > Developer Mode.
 3. Set Auto-Lock to *Never*, because a locked phone cannot be operated.
 4. Add an AI provider, select phones, write a task.
 
@@ -45,6 +47,8 @@ The panel opens at http://127.0.0.1:8787. To look around without a phone, run `i
 | 15 and 16 | WebDriverAgent | [a helper app, once](docs/webdriveragent.md) |
 
 On iOS 17.4 to 26 the live picture is a few frames per second. iOS 27 streams video.
+
+On iOS 15 and 16 the picture, opening apps and location work without the helper app. Touch and typing need it.
 
 For many phones use powered USB hubs. If phones stop appearing after a dozen or so, connect the next hub to another USB
 controller. Each phone takes about 100 MB of memory on the computer.

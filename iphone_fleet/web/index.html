@@ -199,7 +199,7 @@ const EN = {
   s_queued: "Queued", s_running: "Working", s_paused: "Paused", s_waiting: "Waiting for you", s_done: "Done", s_failed: "Failed", s_stopped: "Stopped", pausing: "Pausing after this step",
   steps: (n, m) => `step ${n} of ${m}`, tokens: n => `${n} tokens`, choose: "Choose…", testing: "Testing: the model looks at a picture and must hit a button…", testOk: "Works: the model sees the screen and hits the button.",
   testCoords: "Works, but with the other kind of coordinates. I switched it for you, save to keep it.", testBad: a => `The model answered but missed the button, so it is not suited to this. Its answer: ${a}`,
-  saved: "Saved", keyKept: "saved, leave empty to keep it", keyHint: "key, or env:NAME to read an environment variable", loadingScreen: "Waiting for the picture", offline: "The iPhone Fleet program is not running.",
+  saved: "Saved", keyKept: "saved, leave empty to keep it", keyHint: "key, or env:NAME to read an environment variable", loadingScreen: "Waiting for the picture", devMode: "Turn on Developer Mode for me", devModeAsk: "Developer Mode lets this computer run developer software on the phone, which makes the phone less secure. The phone will restart. Turn it on?", devModeWait: "Turning it on, the phone restarts", offline: "The iPhone Fleet program is not running.",
   modelsLoaded: n => `${n} models found, pick one in the Model field.`, noList: "This provider has no model list. Leave the field empty for its default.",
   noPhones: "No iPhones yet", noPhonesText: "Plug an iPhone into this computer, unlock it and tap Trust.", noUsb: "This computer cannot talk to iPhones yet",
   noUsbText: "On Windows, install iTunes from apple.com (not from the Microsoft Store) and restart this program. On Linux, install usbmuxd.",
@@ -217,7 +217,7 @@ const PL = {
   s_queued: "W kolejce", s_running: "Pracuje", s_paused: "Wstrzymane", s_waiting: "Czeka na Ciebie", s_done: "Gotowe", s_failed: "Nie udało się", s_stopped: "Zatrzymane", pausing: "Zatrzyma się po tym kroku",
   steps: (n, m) => `krok ${n} z ${m}`, tokens: n => `tokeny: ${n}`, choose: "Wybierz…", testing: "Sprawdzam: model ogląda obrazek i ma trafić w przycisk…", testOk: "Działa: model widzi ekran i trafia w przycisk.",
   testCoords: "Działa, ale z drugim rodzajem współrzędnych. Przestawiłem to, zapisz, żeby zostało.", testBad: a => `Model odpowiedział, ale nie trafił w przycisk, więc się do tego nie nadaje. Jego odpowiedź: ${a}`,
-  saved: "Zapisano", keyKept: "zapisany, zostaw puste, żeby go nie zmieniać", keyHint: "klucz albo env:NAZWA, żeby czytać zmienną środowiskową", loadingScreen: "Czekam na obraz", offline: "Program iPhone Fleet nie działa.",
+  saved: "Zapisano", keyKept: "zapisany, zostaw puste, żeby go nie zmieniać", keyHint: "klucz albo env:NAZWA, żeby czytać zmienną środowiskową", loadingScreen: "Czekam na obraz", devMode: "Włącz tryb dewelopera za mnie", devModeAsk: "Tryb dewelopera pozwala temu komputerowi uruchamiać na telefonie oprogramowanie deweloperskie, przez co telefon jest słabiej chroniony. Telefon uruchomi się ponownie. Włączyć?", devModeWait: "Włączam, telefon uruchamia się ponownie", offline: "Program iPhone Fleet nie działa.",
   modelsLoaded: n => `Znalezione modele: ${n}. Wybierz w polu Model.`, noList: "Ten dostawca nie podaje listy modeli. Puste pole oznacza model domyślny.",
   noPhones: "Nie ma jeszcze żadnego iPhone'a", noPhonesText: "Podłącz iPhone'a do komputera, odblokuj go i stuknij Zaufaj.", noUsb: "Ten komputer nie umie jeszcze rozmawiać z iPhone'ami",
   noUsbText: "Na Windowsie zainstaluj iTunes ze strony apple.com (nie ze sklepu Microsoft) i uruchom ten program ponownie. Na Linuksie zainstaluj usbmuxd.",
@@ -231,7 +231,8 @@ const DETAILS_PL = [
   [/^Unlock the phone, reconnect.*/, "Odblokuj telefon, podłącz kabel ponownie i stuknij Zaufaj"],
   [/^Turn on Settings.*/, "Włącz Ustawienia > Prywatność i ochrona > Tryb dewelopera i uruchom telefon ponownie"],
   [/^iOS (\S+) does not accept touches.*/, "iOS $1 nie przyjmuje dotyku z komputera, zaktualizuj telefon"],
-  [/^iOS (\S+) needs WebDriverAgent.*/, "iOS $1 wymaga jednorazowej instalacji WebDriverAgent, zobacz docs/webdriveragent.md"],
+  [/^iOS (\S+) only shows.*/, "iOS $1: tylko podgląd, otwieranie aplikacji i lokalizacja. Dotyk i pisanie wymagają WebDriverAgent"],
+  [/^The phone has a passcode.*/, "Telefon ma kod blokady, więc tryb dewelopera można włączyć tylko w jego Ustawieniach"],
   [/^Opening the tunnel/, "Otwieram połączenie"], [/^Mounting Apple.*/, "Wgrywam obraz deweloperski Apple (za pierwszym razem pobiera go z sieci)"],
   [/^Starting the screen stream/, "Uruchamiam obraz"], [/^Starting WebDriverAgent/, "Uruchamiam WebDriverAgent"], [/^(Starting|Looking for the phone)$/, "Łączę się"], [/^The connection ended/, "Połączenie przerwane, łączę ponownie"],
 ];
@@ -268,7 +269,7 @@ async function api(method, path, body) {
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
   return r.json();
 }
-const attempt = async work => { try { return await work(); } catch (e) { toast(e.message); } };
+const attempt = async work => { try { return await work(); } catch (e) { toast(detail({ detail: e.message })); } };
 const detail = d => lang === "pl" ? DETAILS_PL.reduce((s, [a, b]) => s.replace(a, b), d.detail || "") : d.detail || "";
 const current = udid => state.runs.findLast(r => r.udid === udid && !["queued", ...FINAL].includes(r.status));
 
@@ -329,7 +330,7 @@ function drawPhones() {
     card.querySelector("img").hidden = d.status !== "ready" || !card.querySelector("img").src;
     card.querySelector(".screen span").hidden = !card.querySelector("img").hidden;
     card.querySelector(".screen span").textContent = d.status === "ready" ? T.loadingScreen : detail(d);
-    card.querySelector(".doing").textContent = run ? (run.question?.text || run.last?.thought || T["s_" + run.status]) : [d.ios && d.ios !== "demo" ? "iOS " + d.ios : "", d.location ? "GPS " + d.location.join(", ") : ""].filter(Boolean).join(" · ");
+    card.querySelector(".doing").textContent = run ? (run.question?.text || run.last?.thought || T["s_" + run.status]) : d.status === "ready" && d.detail ? detail(d) : [d.ios && d.ios !== "demo" ? "iOS " + d.ios : "", d.location ? "GPS " + d.location.join(", ") : ""].filter(Boolean).join(" · ");
   });
   const notice = state.usb_error && !state.devices.some(d => d.ios !== "demo") ? "noUsb" : state.devices.length ? "" : "noPhones";
   $("notice").hidden = !notice;
@@ -405,7 +406,7 @@ async function drawDetail() {
   const d = state.devices.find(d => d.udid === open);
   if (!d) return $("detail").close();
   $("dname").textContent = (d.name || d.udid) + (d.ios && d.ios !== "demo" ? ` · iOS ${d.ios}` : "");
-  paint($("live"), [d.udid, d.status, d.live_url, d.status === "ready" ? "" : d.detail], () => d.status !== "ready" ? [h("p", {}, detail(d))]
+  paint($("live"), [d.udid, d.status, d.live_url, d.detail], () => d.status !== "ready" ? [h("p", {}, detail(d)), d.detail.includes("Developer Mode") ? devModeButton(d.udid) : null].filter(Boolean)
     : [d.live_url ? h("iframe", { src: d.live_url, title: d.name, allow: "clipboard-read; clipboard-write; autoplay; fullscreen" }) : touchable(d.udid)]);
   const mine = state.runs.filter(r => r.udid === open).slice(0, 5), at = open;
   if ($("log").painted === lang + JSON.stringify(mine)) return;
@@ -416,6 +417,15 @@ async function drawDetail() {
     h("ol", { reversed: true }, ...r.steps.toReversed().map(s => h("li", { value: s.n }, s.thought || "", h("br"),
       h("code", {}, [s.action && JSON.stringify(s.action, (k, v) => typeof v === "number" ? +v.toFixed(3) : v), s.outcome].filter(Boolean).join(" → "))))),
     h("p", { className: "soft" }, T.tokens(r.tokens_in + r.tokens_out)))) : [h("p", { className: "soft" }, T.noRuns)]);
+}
+function devModeButton(udid) {
+  const button = h("button", { type: "button", onclick: async () => {
+    if (!confirm(T.devModeAsk)) return;
+    button.disabled = true; button.textContent = T.devModeWait;
+    await attempt(() => api("POST", `/devices/${udid}/developer-mode`));
+    button.disabled = false; button.textContent = T.devMode;
+  } }, T.devMode);
+  return button;
 }
 function touchable(udid) {
   const img = h("img", { src: `/api/devices/${udid}/live`, alt: "", draggable: false });

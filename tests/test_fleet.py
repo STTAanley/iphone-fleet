@@ -14,7 +14,7 @@ import pytest
 
 from iphone_fleet.agent import parse_reply
 from iphone_fleet.hub import free_port
-from iphone_fleet.phones import DirectPhone, MjpegSplitter, NativePhone
+from iphone_fleet.phones import DirectPhone, MjpegSplitter, NativePhone, WdaPhone
 
 
 def test_parse_reply():
@@ -95,6 +95,27 @@ def test_direct_touch_marks_edge_swipes_and_reports_a_lost_service():
         assert isinstance(phone.broken.exception(), ConnectionError)  # run() sees this and reconnects
 
     asyncio.run(scenario())
+
+
+def test_ios_16_without_the_helper_app_can_be_watched_but_not_touched():
+    started = []
+
+    class Starter:
+        async def launch(self, bundle_id, kill_existing):
+            started.append(bundle_id)
+
+    phone = WdaPhone("x", 0)
+    phone.starter = Starter()
+    asyncio.run(phone.act({"action": "button", "button": "home"}))
+    assert started == ["com.apple.springboard"]
+    for action in (
+        {"action": "tap", "x": 0.5, "y": 0.5},
+        {"action": "scroll", "direction": "down"},
+        {"action": "type", "text": "a"},
+        {"action": "button", "button": "lock"},
+    ):
+        with pytest.raises(ValueError, match="WebDriverAgent"):
+            asyncio.run(phone.act(action))
 
 
 class FakeAI(BaseHTTPRequestHandler):
