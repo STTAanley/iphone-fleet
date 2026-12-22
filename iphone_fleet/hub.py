@@ -472,6 +472,12 @@ def main(port, demo, browser):
     logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     with socket.socket() as probe:
         if probe.connect_ex(("127.0.0.1", port)) == 0:
+            with contextlib.suppress(httpx.HTTPError):
+                if "<title>iPhone Fleet</title>" in httpx.get(f"http://127.0.0.1:{port}/", timeout=3).text:
+                    print(f"iPhone Fleet is already running: http://127.0.0.1:{port}/")
+                    if browser:
+                        webbrowser.open(f"http://127.0.0.1:{port}/")
+                    return
             sys.exit(f"Port {port} is taken. Is iPhone Fleet already running? Otherwise pick another with --port.")
     with contextlib.suppress(KeyboardInterrupt):
         asyncio.run(serve(port, demo, browser), loop_factory=asyncio.SelectorEventLoop)
