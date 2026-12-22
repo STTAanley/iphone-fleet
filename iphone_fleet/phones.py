@@ -28,6 +28,15 @@ SCROLLS = {  # finger path that reveals content in the named direction
 }
 BUTTONS = ("home", "lock", "volume-up", "volume-down")
 KEYS = ("enter", "backspace")
+# USB keyboard codes, with Shift (0xE1) or Option (0xE2) where needed. Option gives the Polish letters on a phone whose
+# keyboard is Polish. ponytail: other layouts than US and Polish get some signs wrong, "type" pastes and never does.
+CHARACTERS = {c: (4 + i,) for i, c in enumerate("abcdefghijklmnopqrstuvwxyz1234567890")} | {" ": (44,)}
+CHARACTERS |= {c: (code,) for c, code in zip("-=[]\\;'`,./", (45, 46, 47, 48, 49, 51, 52, 53, 54, 55, 56), strict=True)}
+CHARACTERS |= {c.upper(): (0xE1, *CHARACTERS[c]) for c in "abcdefghijklmnopqrstuvwxyz"}
+_shifted = zip('!@#$%^&*()_+{}|:"~<>?', "1234567890-=[]\\;'`,./", strict=True)
+CHARACTERS |= {c: (0xE1, *CHARACTERS[plain]) for c, plain in _shifted}
+CHARACTERS |= {c: (0xE2, *CHARACTERS[plain]) for c, plain in zip("ąćęłńóśźż", "acelnosxz", strict=True)}
+CHARACTERS |= {c.upper(): (0xE1, *CHARACTERS[c]) for c in "ąćęłńóśźż"}
 NO_TOUCH = "only shows its screen, opens apps and changes location. Touch and typing need WebDriverAgent"
 
 
@@ -77,6 +86,10 @@ class Phone:
     async def key(self, name):
         raise NotImplementedError
 
+    async def char(self, character):
+        """Press the key of one character. Unlike pasting, this never adds a space next to a word."""
+        await self.type(character)
+
     async def button(self, name):
         raise NotImplementedError
 
@@ -116,9 +129,13 @@ class Phone:
                 raise ValueError("text must be a non-empty string")
             await self.type(a["text"])
         elif kind == "key":
-            if a.get("key") not in KEYS:
-                raise ValueError(f"key must be one of {KEYS}")
-            await self.key(a["key"])
+            key = a.get("key")
+            if key in KEYS:
+                await self.key(key)
+            elif isinstance(key, str) and len(key) == 1 and key.isprintable():
+                await self.char(key)
+            else:
+                raise ValueError(f"key must be one character or one of {KEYS}")
         elif kind == "button":
             if a.get("button") not in BUTTONS:
                 raise ValueError(f"button must be one of {BUTTONS}")
@@ -348,6 +365,15 @@ class DirectPhone(Phone):
         await self._keys(KEY_LEFT_GUI)
         await self._keys(KEY_LEFT_GUI, KEY_V)
         await self._keys(KEY_LEFT_GUI)
+        await self._keys()
+
+    async def char(self, character):
+        if character not in CHARACTERS:
+            return await self.type(character)
+        *held, key = CHARACTERS[character]
+        for i in range(1, len(held) + 1):  # iOS ignores Shift and Option that go down together with the key
+            await self._keys(*held[:i])
+        await self._keys(*held, key)
         await self._keys()
 
     async def key(self, name):

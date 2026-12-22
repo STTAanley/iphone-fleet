@@ -7,7 +7,9 @@ pobrany ani sprawdzony na telefonie. To wybór na podstawie danych ze stron mode
 
 **`huihui_ai/qwen3.5-abliterated:4b`**, 3,3 GB do pobrania.
 
-- Widzi obrazy i ma usunięte odmowy.
+- Ma usunięte odmowy. Strona Ollamy podaje, że przyjmuje obrazy, ale autor nie opisuje, jak zachował tę część modelu.
+  Rozstrzygnie to przycisk „Sprawdź” w panelu. Jeśli test się nie uda, następny w kolejce jest
+  `huihui_ai/qwen3-vl-abliterated:4b`: ten sam rozmiar, model od początku do obrazów, ale słabszy w zadaniach.
 - W teście obsługi telefonu (AndroidWorld) oryginalny Qwen3.5 w wersji 4B ma 58,6, a dwa razy większa wersja 9B 57,8.
   Większy model nie daje więc nic przy obsłudze ekranu.
 - Mieści się w pamięci karty z zapasem. To ważne, bo Windows i otwarte programy zajmowały już ok. 2,7 GB z 8 GB, więc

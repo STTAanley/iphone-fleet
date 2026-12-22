@@ -99,6 +99,12 @@ def test_direct_touch_marks_edge_swipes_and_reports_a_lost_service():
             Finger.sent.clear()
             await phone.act({"action": "button", "button": "home"})
             assert Finger.sent == [0x40] * presses * 2  # down and up
+        reports = []
+        phone._keys = lambda *down: asyncio.sleep(0, reports.append(down))
+        await phone.act({"action": "key", "key": "Ą"})  # Shift, then Option, then the letter, then let go
+        assert reports == [(0xE1,), (0xE1, 0xE2), (0xE1, 0xE2, 4), ()]
+        with pytest.raises(ValueError):
+            await phone.act({"action": "key", "key": "ab"})
         with pytest.raises(ConnectionError):
             await phone.act({"action": "tap", "x": 0.5, "y": 0.5})
         assert isinstance(phone.broken.exception(), ConnectionError)  # run() sees this and reconnects

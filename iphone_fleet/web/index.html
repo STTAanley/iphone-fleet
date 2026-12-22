@@ -321,11 +321,11 @@ call("/act", {"udids": phones, "action": {"action": "tap", "x": 0.5, "y": 0.3}})
 claude mcp add iphone-fleet -- iphone-fleet mcp
 </pre></section>
 <section><h2>Modele lokalne i bez ograniczeń</h2>
-<p>Zadziała każdy model, który widzi obrazy: przez Ollamę, LM Studio albo adres zgodny z OpenAI. Na karcie z 8 GB pamięci zacznij od tego:</p>
+<p>Zadziała każdy model, który widzi obrazy: przez Ollamę, LM Studio albo adres zgodny z OpenAI. Na kartę z 8 GB pamięci najlepiej zapowiada się ten, ale nie był tu jeszcze sprawdzony:</p>
 <pre>
 ollama pull huihui_ai/qwen3.5-abliterated:4b
 </pre>
-<ul><li>Potem dodaj Ollamę w Modelach AI, wpisz tę nazwę i kliknij „Sprawdź”.</li>
+<ul><li>Potem dodaj Ollamę w Modelach AI, wpisz tę nazwę i kliknij „Sprawdź”. Dopiero ten test pokaże, czy model widzi ekran.</li>
 <li>Model bez odmów rzadziej ostrzega przed ryzykiem, więc ustaw „Pyta przed każdym krokiem”. Za jego działania odpowiadasz Ty.</li>
 <li>Przy modelu lokalnym zrzuty ekranu zostają na tym komputerze. Dostawca w chmurze widzi zrzut z każdego kroku.</li></ul></section>
     </div>
@@ -366,11 +366,11 @@ call("/act", {"udids": phones, "action": {"action": "tap", "x": 0.5, "y": 0.3}})
 claude mcp add iphone-fleet -- iphone-fleet mcp
 </pre></section>
 <section><h2>Local and unrestricted models</h2>
-<p>Any model that can see images works: through Ollama, LM Studio or an OpenAI-compatible address. With 8 GB of video memory, start with this one:</p>
+<p>Any model that can see images works: through Ollama, LM Studio or an OpenAI-compatible address. For 8 GB of video memory this one looks best, but it has not been tried here yet:</p>
 <pre>
 ollama pull huihui_ai/qwen3.5-abliterated:4b
 </pre>
-<ul><li>Then add Ollama under AI models, enter that name and click Test.</li>
+<ul><li>Then add Ollama under AI models, enter that name and click Test. Only that shows whether the model sees the screen.</li>
 <li>A model without refusals warns about risks less often, so choose “Asks before every step”. You are responsible for what it does.</li>
 <li>With a local model, screenshots stay on this computer. A cloud provider sees a screenshot of every step.</li></ul></section>
     </div>
@@ -637,8 +637,8 @@ async function previews() {
     await new Promise(r => setTimeout(r, 850));
   }
 }
-async function closeUps() {  // several phones at once: the browser allows too few live streams for that
-  for (let i = 0; ; i++) {
+async function closeUps(first) {  // several phones at once: the browser allows too few live streams for that
+  for (let i = first; ; i += 3) {
     const list = hands?.length > 2 && !document.hidden ? hands.filter(u => isReady(phone(u))) : [];
     if (list.length) await picture(list[i % list.length], "screen?long_edge=900"); else await new Promise(r => setTimeout(r, 300));
   }
@@ -694,21 +694,20 @@ function touching(glass) {
     together(Math.hypot(x2 - x1, y2 - y1) > .02 ? { action: "swipe", x1, y1, x2, y2, seconds: Math.min(Math.max(held, .1), 3) } : { action: held > .5 ? "long_press" : "tap", x: x1, y: y1 });
   });
 }
-// The computer's keyboard writes on the phones. Letters are gathered for a moment, because each paste takes a while.
-let letters = "", lettersTimer, line = Promise.resolve();
+// The computer's keyboard writes on the phones, one key after another.
+let line = Promise.resolve();
 const send = action => { line = line.then(() => hands && together(action)); };
-const flush = () => { clearTimeout(lettersTimer); if (letters) send({ action: "type", text: letters }); letters = ""; };
 document.addEventListener("keydown", e => {
   const inField = e.target.closest?.("input, textarea, select, dialog, [contenteditable]");
   if (e.key === "Escape" && !document.querySelector("dialog[open]")) { if (tray) openTray(null); else if (hands) leave(); else if (picked.size) { picked.clear(); draw(); } return; }
   if (inField) return;
   if ((e.ctrlKey || e.metaKey) && e.key === "a" && !hands) { e.preventDefault(); state.devices.forEach(d => picked.add(d.udid)); return draw(); }
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if ((e.ctrlKey || e.metaKey || e.altKey) && !e.getModifierState("AltGraph")) return;  // right Alt writes ą, ę, ł
   if (!hands) { if (e.key.length === 1 && e.key !== " ") $("task").focus(); return; }
-  if (e.key.length === 1) { e.preventDefault(); letters += e.key; clearTimeout(lettersTimer); lettersTimer = setTimeout(flush, 350); }
-  else if (e.key === "Enter" || e.key === "Backspace") { e.preventDefault(); if (e.key === "Backspace" && letters) letters = letters.slice(0, -1); else { flush(); send({ action: "key", key: e.key.toLowerCase() }); } }
+  if (e.key.length === 1) { e.preventDefault(); send({ action: "key", key: e.key }); }
+  else if (e.key === "Enter" || e.key === "Backspace") { e.preventDefault(); send({ action: "key", key: e.key.toLowerCase() }); }
 });
-document.addEventListener("paste", e => { if (hands && !e.target.closest?.("input, textarea")) { flush(); const text = e.clipboardData.getData("text"); if (text) send({ action: "type", text }); } });
+document.addEventListener("paste", e => { if (hands && !e.target.closest?.("input, textarea")) { const text = e.clipboardData.getData("text"); if (text) send({ action: "type", text }); } });
 
 // Dragging over the background selects
 $("wall").addEventListener("pointerdown", e => {
@@ -948,7 +947,7 @@ $("tray").firstElementChild.inert = true;
   attempt(async () => { presets = await api("GET", "/presets"); });
   await refresh();
   previews();
-  for (let i = 0; i < 3; i++) closeUps();
+  for (let i = 0; i < 3; i++) closeUps(i);
   for (;;) { await new Promise(r => setTimeout(r, 1000)); await refresh(); }
 })();
 </script>
