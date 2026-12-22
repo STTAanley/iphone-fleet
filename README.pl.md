@@ -15,11 +15,12 @@ ChatGPT, Claude, Gemini, każdą usługą zgodną z OpenAI oraz z modelami lokal
 - **Lokalizacja.** Na zaznaczonych telefonach ustawisz symulowaną pozycję GPS i wrócisz do prawdziwej.
 - **Dowolny model.** Różne zadania mogą używać różnych dostawców. Przycisk *Sprawdź* pokazuje, czy model naprawdę widzi
   ekran i trafia w przycisk, bo wiele małych modeli tego nie potrafi.
+- **Własne programy.** Zapisuj gotowe zadania albo steruj telefonami ze skryptu: [examples/own_script.py](examples/own_script.py).
 - **Także dla Claude Code i innych klientów MCP**, które mogą same obsługiwać telefony.
 
 > **Stan: wczesna wersja.** Potwierdzone na prawdziwym iPhonie 11 z iOS 17.6.1: obraz na żywo, dotyk, pisanie,
-> otwieranie aplikacji, symulowana lokalizacja oraz zadania wykonane przez AI w Ustawieniach i Safari. 20 telefonów
-> naraz sprawdzono tylko na telefonach symulowanych. Na iPhonie 8 z iOS 16.7.11 potwierdzono obraz i otwieranie
+> otwieranie aplikacji, symulowana lokalizacja oraz zadania wykonane przez AI w Ustawieniach i Safari. Dwa prawdziwe
+> telefony były podłączone i sterowane naraz, 20 tylko jako telefony symulowane. Na iPhonie 8 z iOS 16.7.11 potwierdzono obraz i otwieranie
 > aplikacji, a dotyku przez WebDriverAgent jeszcze nie. **iOS 18 i nowsze nie były jeszcze sprawdzone na prawdziwym
 > urządzeniu.**
 
@@ -34,7 +35,8 @@ uv tool install git+https://github.com/STTAanley/iphone-fleet
 iphone-fleet
 ```
 
-Panel otworzy się pod adresem http://127.0.0.1:8787. Żeby go obejrzeć bez telefonu, uruchom `iphone-fleet --demo 20`.
+Panel otworzy się pod adresem http://127.0.0.1:8787, a wszystko wyjaśnia w nim zakładka *Instrukcja*. Mając kopię
+repozytorium na Windowsie, wystarczy kliknąć dwa razy `start-windows.bat`. Żeby go obejrzeć bez telefonu, uruchom `iphone-fleet --demo 20`.
 
 1. Podłącz iPhone'a, odblokuj go i stuknij *Zaufaj*.
 2. Gdy panel poprosi o tryb dewelopera, kliknij telefon i pozwól panelowi go włączyć. Na telefonie z kodem blokady trzeba

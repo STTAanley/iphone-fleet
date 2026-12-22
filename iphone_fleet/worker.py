@@ -48,10 +48,11 @@ class Worker:
                 "detail": p.detail,
                 "ios": p.ios,
                 "name": p.name,
+                "model": p.model,
                 "live_url": p.live_url,
                 "location": p.location,
             }
-        known = {"ios": p.ios, "name": p.name} if p else {}
+        known = {"ios": p.ios, "name": p.name, "model": p.model} if p else {}
         return {"status": self.status, "detail": self.detail, "live_url": None, **known}
 
     async def keep_connected(self):

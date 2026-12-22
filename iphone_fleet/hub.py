@@ -115,6 +115,12 @@ class Device:
         return (await self.call("GET", "/apps")).json()
 
 
+def phone_label(state):
+    """Its own name, or the model for the many phones that are just called "iPhone"."""
+    name = state.get("name")
+    return state.get("model") or name if name == "iPhone" else name
+
+
 class Hub:
     def __init__(self, demo=0):
         self.demo = [f"demo-{i + 1:02}" for i in range(demo)]
@@ -183,7 +189,7 @@ class Hub:
 
     def start_run(self, udid, task, provider_id, max_steps, approval):
         device, provider = self.device(udid), self.provider(provider_id)
-        run = agent.Run(udid, device.state.get("name") or udid, task, provider, max_steps, approval)
+        run = agent.Run(udid, phone_label(device.state) or udid, task, provider, max_steps, approval)
         for old in [r for r in self.runs.values() if r.status in agent.FINAL][: max(0, len(self.runs) - MAX_RUNS_KEPT)]:
             del self.runs[old.id]
         self.runs[run.id] = run

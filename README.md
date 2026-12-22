@@ -7,18 +7,20 @@ Gemini, any OpenAI-compatible service, and local models through Ollama or LM Stu
 
 ![The panel with simulated phones](docs/panel.jpg)
 
-- **See everything.** Every phone's screen side by side. Click one for a live picture and a log of each step with the
-  AI's reason for it.
+- **See everything.** Every phone's screen side by side. Click one for a live picture, a log of each step with the
+  AI's reason for it, and a mark where it touched the screen.
 - **Stay in charge.** Pause, stop one phone or stop them all. Touch the live picture to take over. By default the AI
   asks you before steps it considers risky, such as sending, buying or deleting.
 - **Location.** Set a simulated GPS position on the selected phones, and return to the real one.
 - **Any model.** Different tasks can use different providers. The *Test* button checks whether a model can really see a
   screen and hit a button, which many small models cannot.
+- **Your own programs.** Save tasks to reuse, or drive the phones from a script: [examples/own_script.py](examples/own_script.py).
+  The panel's *Guide* tab explains it all.
 - **Also for Claude Code and other MCP clients**, which can use the phones directly.
 
 > **Status: early.** Confirmed on a real iPhone 11 with iOS 17.6.1: the live picture, touch, typing, opening apps,
-> simulated location, and an AI carrying out tasks in Settings and Safari. 20 phones at once are tested with simulated
-> phones only. On an iPhone 8 with iOS 16.7.11 the picture and opening apps are confirmed, touch through WebDriverAgent is
+> simulated location, and an AI carrying out tasks in Settings and Safari. Two real phones were connected
+> and controlled at once, 20 only as simulated phones. On an iPhone 8 with iOS 16.7.11 the picture and opening apps are confirmed, touch through WebDriverAgent is
 > not. **iOS 18 and newer have not been tried on a real device yet.** Reports are welcome.
 
 ## Start
@@ -33,6 +35,7 @@ iphone-fleet
 ```
 
 The panel opens at http://127.0.0.1:8787. To look around without a phone, run `iphone-fleet --demo 20`.
+From a copy of this repository on Windows, double-click `start-windows.bat`.
 
 1. Plug in an iPhone, unlock it and tap *Trust*.
 2. When the panel asks for Developer Mode, click the phone and let the panel turn it on. A phone with a passcode has to

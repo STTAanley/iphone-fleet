@@ -39,6 +39,7 @@ class Phone:
     def __init__(self, udid, live_port):
         self.udid, self.live_port = udid, live_port
         self.status, self.detail, self.ios, self.name = "connecting", "", "", ""
+        self.model = ""  # what Apple calls it, e.g. "iPhone 11"
         self.location = None  # the simulated [latitude, longitude], None for the real one
         self.provider = None  # what Apple's developer services are reached through
         self._gps = None
@@ -189,6 +190,7 @@ async def _connect(phone):
         raise NeedsAction(f"Unlock the phone, reconnect the cable and tap Trust ({type(e).__name__})") from None
     phone.ios = lockdown.product_version
     phone.name = lockdown.all_values.get("DeviceName", "")
+    phone.model = (lockdown.display_name or "").split(" (")[0]  # "iPhone 8 (GSM)" is an iPhone 8
     if Version(phone.ios) >= Version("16.0") and not await lockdown.get_developer_mode_status():
         with contextlib.suppress(Exception):
             await AmfiService(lockdown).reveal_developer_mode_option_in_ui()
