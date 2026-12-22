@@ -1,0 +1,232 @@
+"""Runs the real hub with simulated phones and a scripted stand-in for the AI provider."""
+
+import asyncio
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import httpx
+import pytest
+
+from iphone_fleet.agent import parse_reply
+from iphone_fleet.hub import free_port
+from iphone_fleet.phones import MjpegSplitter
+
+
+def test_parse_reply():
+    assert parse_reply('Sure! ```json\n{"thought":"t","action":{"action":"tap","x":100,"y":50}}```', "pixel", (200, 400)) == (
+        "t", {"action": "tap", "x": 0.5, "y": 0.125}, False)  # fmt: skip
+    assert parse_reply('{"action":"tap","x":"500","y":1000,"risky":true}', "norm1000", (200, 400))[1:] == (
+        {"action": "tap", "x": 0.5, "y": 1.0}, True)  # fmt: skip
+    for bad in (
+        "no json",
+        '{"action": 5}',
+        '{"action":{"action":"tap","x":1200,"y":5}}',
+        '{"action":{"action":"tap","x":NaN,"y":5}}',
+    ):
+        with pytest.raises(ValueError):
+            parse_reply(bad, "norm1000", (200, 400))
+
+
+def test_mjpeg_splitter_with_any_chunking():
+    head = b"--BoundaryString\r\nContent-type: image/jpeg\r\nContent-Length: %d\r\n\r\n"
+    frames = [b"\xff\xd8one\r\n\r\n", b"\xff\xd8second"]
+    stream = b"HTTP/1.0 200 OK\r\nServer: WDA\r\n\r\n" + b"".join(head % len(f) + f + b"\r\n\r\n" for f in frames)
+    for size in (1, 7, 4096):
+        split = MjpegSplitter()
+        assert [f for i in range(0, len(stream), size) for f in split.feed(stream[i : i + size])] == frames
+
+
+class FakeAI(BaseHTTPRequestHandler):
+    """Answers with the next line of the script that the task names; the step number is read from the prompt."""
+
+    scripts = {
+        "note": [
+            {"action": "open_app", "app": "Notes"},
+            {"action": "tap", "x": 500, "y": 200},
+            {"action": "type", "text": "żółw"},
+            {"action": "tap", "x": 795, "y": 290, "risky": True},
+            {"action": "ask_user", "question": "Color?"},
+            {"action": "done", "success": True, "result": "saved"},
+        ],
+        "forever": [{"action": "wait", "seconds": 0.5}] * 100,
+        "nonsense": ["what?"] * 9,
+    }
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["content-length"])))
+        text, image = body["messages"][1]["content"]
+        assert image["image_url"]["url"].startswith("data:image/jpeg;base64,")
+        assert self.headers["authorization"] == "Bearer secret-key"
+        name = text["text"].split()[1]
+        done = (
+            0
+            if "nothing yet" in text["text"]
+            else text["text"].split("Done so far:")[1].split("Steps left")[0].strip().count("\n") + 1
+        )
+        reply = {
+            "choices": [{"message": {"content": json.dumps(self.scripts[name][done])}}],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 2},
+        }
+        data = json.dumps(reply).encode()
+        self.send_response(200)
+        self.send_header("content-length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, *args):
+        pass
+
+
+@pytest.fixture(scope="module")
+def hub(tmp_path_factory):
+    home = tmp_path_factory.mktemp("home")
+    ai = ThreadingHTTPServer(("127.0.0.1", 0), FakeAI)
+    threading.Thread(target=ai.serve_forever, daemon=True).start()
+    port = free_port()
+    command = [sys.executable, "-m", "iphone_fleet", "--demo", "2", "--port", str(port), "--no-browser"]
+    process = subprocess.Popen(command, env={**os.environ, "IPHONE_FLEET_HOME": str(home), "FAKE_KEY": "secret-key"})
+    http = httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=20)
+    provider = {
+        "name": "Fake",
+        "type": "openai",
+        "base_url": f"http://127.0.0.1:{ai.server_port}/v1",
+        "coords": "norm1000",
+        "max_parallel": 2,
+        "api_key": "env:FAKE_KEY",
+    }
+
+    def up():
+        try:
+            return [d["status"] for d in http.get("/api/state").json()["devices"]] == ["ready", "ready"]
+        except httpx.HTTPError:
+            return False
+
+    wait(up, 40)
+    assert http.put("/api/providers/fake", json=provider).status_code == 200
+    http.port, http.home, http.provider = port, home, provider
+    yield http
+    process.terminate()
+
+
+def wait(condition, seconds=20):
+    end = time.monotonic() + seconds
+    while not (value := condition()):
+        assert time.monotonic() < end, "timed out"
+        time.sleep(0.1)
+    return value
+
+
+def start(hub, task, *udids, **more):
+    return [
+        r["id"]
+        for r in hub.post("/api/runs", json={"udids": udids, "task": task, "provider": "fake", **more})
+        .raise_for_status()
+        .json()
+    ]
+
+
+def run_in(hub, run_id, status):
+    return wait(lambda: (r := hub.get(f"/api/runs/{run_id}").json())["status"] == status and r)
+
+
+def test_two_phones_with_approval_and_question(hub):
+    for run_id in start(hub, "note", "demo-01", "demo-02"):
+        assert run_in(hub, run_id, "waiting")["question"]["kind"] == "approval"
+        hub.post(f"/api/runs/{run_id}/answer", json={"answer": True}).raise_for_status()
+        wait(lambda: (hub.get(f"/api/runs/{run_id}").json()["question"] or {}).get("kind") == "question")
+        assert hub.post(f"/api/runs/{run_id}/answer", json={"answer": " "}).status_code == 400
+        hub.post(f"/api/runs/{run_id}/answer", json={"answer": "blue"}).raise_for_status()
+        done = run_in(hub, run_id, "done")
+        assert done["result"] == "saved" and done["tokens_in"] == 60
+        assert [s["outcome"] for s in done["steps"]] == ["ok"] * 4 + ["the owner answered: blue", "finished"]
+
+
+def test_refused_step_is_not_done(hub):
+    (run_id,) = start(hub, "note", "demo-01")
+    run_in(hub, run_id, "waiting")
+    before = hub.get("/api/devices/demo-01/screen").content
+    hub.post(f"/api/runs/{run_id}/answer", json={"answer": "yes"})  # only a real true allows it
+    wait(lambda: hub.get(f"/api/runs/{run_id}").json()["step_count"] == 5)
+    assert hub.get(f"/api/runs/{run_id}").json()["steps"][3]["outcome"] == "the owner refused this step"
+    assert hub.get("/api/devices/demo-01/screen").content == before
+    hub.post(f"/api/runs/{run_id}/stop")
+    run_in(hub, run_id, "stopped")
+
+
+def test_pause_stop_and_queue(hub):
+    first, second = start(hub, "forever", "demo-01") + start(hub, "forever", "demo-01")
+    wait(lambda: hub.get(f"/api/runs/{first}").json()["step_count"] >= 2)
+    assert hub.get(f"/api/runs/{second}").json()["status"] == "queued"
+    hub.post(f"/api/runs/{first}/pause")
+    steps = run_in(hub, first, "paused")["step_count"]
+    time.sleep(1.5)
+    assert hub.get(f"/api/runs/{first}").json()["step_count"] == steps
+    hub.post(f"/api/runs/{first}/resume")
+    wait(lambda: hub.get(f"/api/runs/{first}").json()["step_count"] > steps)
+    hub.post("/api/stop_all")
+    run_in(hub, first, "stopped"), run_in(hub, second, "stopped")
+
+
+def test_limits_and_unusable_model(hub):
+    a, b = start(hub, "nonsense", "demo-01") + start(hub, "forever", "demo-02", max_steps=2)
+    assert "unusable replies" in run_in(hub, a, "failed")["result"]
+    assert run_in(hub, b, "failed")["step_count"] == 2
+
+
+def test_keys_stay_on_this_computer(hub):
+    assert "FAKE_KEY" not in hub.get("/api/state").text
+
+    # saving without a key keeps it, unless the address changed: then it would leak to the new one
+    def saved():
+        return json.loads((hub.home / "config.json").read_text())["providers"]["fake"]["api_key"]
+
+    hub.put("/api/providers/fake", json={**hub.provider, "api_key": ""})
+    assert saved() == "env:FAKE_KEY"
+    hub.put("/api/providers/fake", json={**hub.provider, "api_key": "", "base_url": "http://elsewhere/v1"})
+    assert saved() == ""
+    hub.put("/api/providers/fake", json=hub.provider)
+
+
+def test_other_sites_are_refused(hub):
+    for headers in (
+        {"origin": "http://evil.example"},
+        {"origin": "null"},
+        {"host": "evil.example"},
+        {"sec-fetch-site": "cross-site"},
+    ):
+        assert hub.get("/api/state", headers=headers).status_code == 403, headers
+
+
+def test_live_stream(hub):
+    with hub.stream("GET", "/api/devices/demo-01/live") as r:
+        data = b""
+        for chunk in r.iter_raw():
+            data += chunk
+            if data.count(b"--frame") >= 3:
+                break
+    assert len(list(MjpegSplitter().feed(data))) >= 2
+
+
+def test_mcp(hub):
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+
+    async def talk():
+        server = StdioServerParameters(
+            command=sys.executable, args=["-m", "iphone_fleet", "mcp", "--port", str(hub.port)]
+        )
+        async with stdio_client(server) as (read, write), ClientSession(read, write) as session:
+            await session.initialize()
+            await session.call_tool("act", {"udid": "demo-02", "action": {"action": "open_app", "app": "Settings"}})
+            shot = await session.call_tool("screenshot", {"udid": "demo-02"})
+            bad = await session.call_tool("act", {"udid": "demo-02", "action": {"action": "fly"}})
+            return shot.content[0], bad
+
+    shot, bad = asyncio.run(talk())
+    assert shot.type == "image" and len(shot.data) > 1000
+    assert "unknown action" in bad.content[0].text

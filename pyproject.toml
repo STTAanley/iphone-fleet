@@ -1,0 +1,39 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "iphone-fleet"
+description = "Run AI agents on one or many real iPhones over USB, and watch every one of them live"
+readme = "README.md"
+license = "GPL-3.0-or-later"
+requires-python = ">=3.12"
+dynamic = ["version"]
+dependencies = [
+    # exact: phones.py uses some of its private methods
+    "pymobiledevice3==11.81.0",
+    "anthropic>=1",
+    "fastapi",
+    "httpx",
+    "mcp>=2,<3",
+    "packaging",
+    "Pillow",
+    "uvicorn",
+]
+
+[project.scripts]
+iphone-fleet = "iphone_fleet.__main__:main"
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[tool.hatch.version]
+path = "iphone_fleet/__init__.py"
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["docs"]
+
+[tool.ruff.lint]
+# Deliberate here: a phone or a provider can fail in any way, and one failure must not stop the others
+ignore = ["BLE001", "TRY004", "PLW1510", "ASYNC230", "RUF012", "B023"]

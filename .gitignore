@@ -1,0 +1,10 @@
+__pycache__/
+.venv/
+*.egg-info/
+dist/
+.pytest_cache/
+.ruff_cache/
+*.p12
+*.mobileprovision
+*.ipa
+.claude/

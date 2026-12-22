@@ -1,0 +1,117 @@
+"""A drawn iPhone with three tiny apps, to try the panel and the agent without hardware."""
+
+import asyncio
+import io
+
+from PIL import Image, ImageDraw, ImageFont
+
+from .phones import Phone
+
+W, H = 390, 844
+APPS = {"Notes": "#f7c948", "Settings": "#8e8e93", "Messages": "#34c759"}
+
+
+def _font(size):
+    for name in ("segoeui.ttf", "Helvetica.ttc", "DejaVuSans.ttf"):  # Pillow's own font has no ą, ł, ż
+        try:
+            return ImageFont.truetype(name, size)
+        except OSError:
+            pass
+    return ImageFont.load_default(size)
+
+
+class DemoPhone(Phone):
+    def __init__(self, udid, live_port):
+        super().__init__(udid, live_port)
+        self.ios, self.name = "demo", udid.replace("demo-", "Demo ")
+        self.app = None
+        self.notes, self.sent = [], []
+        self.draft = ""
+        self.focused = False
+        self.wifi = True
+
+    async def run(self):
+        self.status = "ready"
+        await asyncio.Event().wait()
+
+    # The buttons on the current screen as (x1, y1, x2, y2, label, fill, handler)
+    def _targets(self):
+        if self.app is None:
+            return [
+                (40 + 110 * i, 120, 130 + 110 * i, 210, name, color, lambda n=name: self._open(n))
+                for i, (name, color) in enumerate(APPS.items())
+            ]
+        if self.app == "Settings":
+            state = "ON" if self.wifi else "OFF"
+            return [(20, 140, 370, 200, f"Wi-Fi: {state}", "#34c759" if self.wifi else "#c7c7cc", self._toggle)]
+        label = {"Notes": "Save", "Messages": "Send"}[self.app]
+        return [
+            (20, 140, 370, 200, self.draft or "Tap to write", "#ffffff", self._focus),
+            (250, 220, 370, 270, label, "#007aff", self._submit),
+        ]
+
+    def _open(self, name):
+        self.app, self.draft, self.focused = name, "", False
+
+    def _toggle(self):
+        self.wifi = not self.wifi
+
+    def _focus(self):
+        self.focused = True
+
+    def _submit(self):
+        if self.draft:
+            (self.notes if self.app == "Notes" else self.sent).append(self.draft)
+        self.draft, self.focused = "", False
+
+    async def image(self):
+        img = Image.new("RGB", (W, H), "#1c3d6e" if self.app is None else "#f2f2f7")
+        d = ImageDraw.Draw(img)
+        d.text((20, 14), "9:41", fill="white" if self.app is None else "black", font=_font(16))
+        if self.app:
+            d.text((20, 80), self.app, fill="black", font=_font(32))
+        for x1, y1, x2, y2, label, fill, _ in self._targets():
+            field = fill == "#ffffff"
+            outline = "#007aff" if field and self.focused else None
+            d.rounded_rectangle((x1, y1, x2, y2), 16, fill=fill, outline=outline, width=2)
+            if self.app is None:
+                d.text(((x1 + x2) / 2, y2 + 14), label, fill="white", font=_font(16), anchor="mm")
+            else:
+                color = ("#8e8e93" if not self.draft else "black") if field else "white"
+                d.text((x1 + 16, (y1 + y2) / 2), label, fill=color, font=_font(18), anchor="lm")
+        for i, line in enumerate({"Notes": self.notes, "Messages": self.sent}.get(self.app, [])[-10:]):
+            d.text((24, 300 + 34 * i), f"- {line}", fill="black", font=_font(18))
+        out = io.BytesIO()
+        img.save(out, "PNG")
+        return out.getvalue()
+
+    async def apps(self):
+        return {name: f"demo.{name.lower()}" for name in APPS}
+
+    async def press(self, x, y, seconds):
+        x, y = x * W, y * H
+        for x1, y1, x2, y2, _, _, handler in self._targets():
+            if x1 <= x <= x2 and y1 <= y <= y2:
+                return handler()
+        self.focused = False
+
+    async def drag(self, x1, y1, x2, y2, seconds):
+        if y1 > 0.93 and y2 < y1:
+            self.app = None
+
+    async def type(self, text):
+        if self.focused:
+            self.draft += text
+
+    async def key(self, name):
+        if name == "backspace":
+            self.draft = self.draft[:-1]
+        elif self.focused:
+            self._submit()
+
+    async def button(self, name):
+        if name == "home":
+            self.app = None
+
+    async def launch(self, bundle_id):
+        self._open(bundle_id.removeprefix("demo.").title())

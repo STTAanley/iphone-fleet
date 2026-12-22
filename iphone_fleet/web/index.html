@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>iPhone Fleet</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect x='4' y='1' width='8' height='14' rx='2' fill='%23d97706'/></svg>">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#eceeea, #161816);
+  --panel: light-dark(#f8f9f6, #1f2220);
+  --line: light-dark(#cfd3cb, #363b37);
+  --ink: light-dark(#1b1e1b, #e9ece7);
+  --soft: light-dark(#5a615a, #a0a89f);
+  --go: light-dark(#17613f, #6cc79a);
+  --go-ink: light-dark(#fff, #10241a);
+  --call: light-dark(#a34d00, #ffb454);   /* only for "a person is needed here" */
+  --call-bg: light-dark(#ffedd6, #3a2a14);
+  --stop: light-dark(#a8261c, #ff8f84);
+  font: 15px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body { margin: 0; background: var(--bg); color: var(--ink) }
+h1, h2, h3, p { margin: 0 }
+h1 { font-size: 17px }
+h2 { font-size: 15px }
+button, input, select, textarea { font: inherit; color: inherit }
+button {
+  border: 1px solid var(--line); background: var(--panel); border-radius: 7px; padding: 6px 12px; cursor: pointer;
+}
+button:hover:not(:disabled) { border-color: var(--soft) }
+button:disabled { opacity: .5; cursor: default }
+button.go { background: var(--go); border-color: var(--go); color: var(--go-ink); font-weight: 600 }
+button.stop { color: var(--stop) }
+button.link { border: 0; background: none; padding: 2px 4px; text-decoration: underline; color: var(--soft) }
+:focus-visible { outline: 2px solid var(--go); outline-offset: 2px }
+input:not([type=checkbox]), select, textarea {
+  width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 7px 9px;
+}
+textarea { resize: vertical; min-height: 92px }
+label { display: grid; gap: 4px; font-size: 13px; color: var(--soft) }
+label > :is(input, select, textarea) { color: var(--ink); font-size: 15px }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
+.row > label { flex: 1 1 110px }
+.soft { color: var(--soft); font-size: 13px }
+.grow { flex: 1 }
+
+header { display: flex; gap: 14px; align-items: center; padding: 10px 18px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 2 }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 370px; gap: 18px; padding: 18px; align-items: start }
+aside { display: grid; gap: 14px; position: sticky; top: 70px; max-height: calc(100vh - 88px); overflow: auto }
+@media (max-width: 860px) {
+  main { grid-template-columns: minmax(0, 1fr) }
+  aside { position: static; max-height: none; order: -1 }
+}
+.box { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 10px }
+.call { background: var(--call-bg); border-color: var(--call) }
+
+#phones { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--size, 168px), 1fr)); gap: 16px }
+.phone { display: grid; gap: 6px; align-content: start; min-width: 0 }
+.screen {
+  position: relative; width: 100%; aspect-ratio: 9 / 19.5; padding: 0; overflow: hidden; border-radius: 18px;
+  border: 3px solid var(--line); background: light-dark(#dadfd7, #0d0f0d); display: grid; place-items: center;
+}
+.screen img { width: 100%; height: 100%; object-fit: contain; display: block }
+.screen span { padding: 14px; font-size: 13px; color: var(--soft); overflow-wrap: anywhere }
+.phone[data-run=running] .screen { border-color: var(--go) }
+.phone[data-run=waiting] .screen, .phone[data-status=needs_action] .screen { border-color: var(--call) }
+.phone[data-status=error] .screen { border-color: var(--stop) }
+.phone label { display: flex; gap: 7px; align-items: center; color: var(--ink); font-size: 14px; font-weight: 600; min-width: 0 }
+.phone label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.doing { font-size: 13px; color: var(--soft); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; min-height: 1.45em }
+input[type=checkbox] { width: 17px; height: 17px; margin: 0; flex: none; accent-color: var(--go) }
+
+.run { border-top: 1px solid var(--line); padding-top: 9px; display: grid; gap: 5px }
+.run:first-of-type { border-top: 0; padding-top: 0 }
+.run p, .question { overflow-wrap: anywhere; white-space: pre-wrap }
+.state { font-weight: 600; font-size: 13px }
+.state[data-s=done], .state[data-s=running] { color: var(--go) }
+.state[data-s=waiting], .state[data-s=paused] { color: var(--call) }
+.state[data-s=failed] { color: var(--stop) }
+
+dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--ink); padding: 0; width: min(1080px, calc(100vw - 32px)); max-height: calc(100vh - 32px) }
+dialog::backdrop { background: rgb(0 0 0 / .5) }
+dialog > header { position: sticky }
+#detail .body { display: grid; grid-template-columns: minmax(260px, 420px) minmax(0, 1fr); gap: 18px; padding: 18px }
+@media (max-width: 760px) { #detail .body { grid-template-columns: minmax(0, 1fr) } }
+#live { height: min(74vh, 860px); display: grid; place-items: center; background: #0d0f0d; border-radius: 12px; overflow: hidden }
+#live iframe { width: 100%; height: 100%; border: 0 }
+#live img { max-width: 100%; max-height: min(74vh, 860px); touch-action: none; user-select: none; cursor: pointer; display: block }
+#live p { color: #c5ccc3; padding: 20px }
+#log { display: grid; gap: 16px; align-content: start; max-height: min(74vh, 860px); overflow: auto }
+ol { margin: 0; padding: 0 0 0 26px; display: grid; gap: 8px }
+ol li { overflow-wrap: anywhere }
+li code { font-size: 12.5px; color: var(--soft); font-family: "Cascadia Mono", Consolas, monospace }
+#settings { width: min(620px, calc(100vw - 32px)) }
+#settings .body { padding: 18px; display: grid; gap: 14px }
+#toast { position: fixed; bottom: 18px; left: 50%; translate: -50% 0; background: var(--ink); color: var(--bg); padding: 9px 15px; border-radius: 8px; max-width: min(620px, 90vw); z-index: 9; margin: 0; border: 0; inset-inline-end: auto; top: auto }
+</style>
+</head>
+<body>
+<header>
+  <h1>iPhone Fleet</h1>
+  <span id="count" class="soft grow"></span>
+  <input id="size" type="range" min="90" max="320" step="10" data-label="size" style="width:120px;padding:0;accent-color:var(--go)">
+  <button id="stopall" class="stop" data-t="stopAll"></button>
+  <button id="opensettings" data-t="providers"></button>
+  <button id="lang" class="link"></button>
+</header>
+<main>
+  <section>
+    <div id="notice" class="box" hidden></div>
+    <div id="phones"></div>
+  </section>
+  <aside>
+    <div id="waiting" class="box call" hidden></div>
+    <form id="composer" class="box">
+      <h2 data-t="newTask"></h2>
+      <textarea id="task" data-ph="taskHint" data-label="newTask" required></textarea>
+      <label><span data-t="provider"></span><select id="provider"></select></label>
+      <div class="row">
+        <label><span data-t="approval"></span>
+          <select id="approval"><option value="risky" data-t="apRisky"></option><option value="every" data-t="apEvery"></option><option value="never" data-t="apNever"></option></select>
+        </label>
+        <label style="flex: 0 1 96px"><span data-t="maxSteps"></span><input id="steps" type="number" min="1" max="500" value="40"></label>
+      </div>
+      <div class="row">
+        <button class="go grow" id="start"></button>
+        <button type="button" id="all"></button>
+      </div>
+    </form>
+    <div class="box"><h2 data-t="tasks"></h2><div id="runs" style="display:grid;gap:10px"></div></div>
+  </aside>
+</main>
+
+<dialog id="detail">
+  <header>
+    <h1 id="dname" class="grow"></h1>
+    <button data-b="home" data-t="home"></button>
+    <button data-b="lock" data-t="lock"></button>
+    <button id="closedetail" data-t="close"></button>
+  </header>
+  <div class="body">
+    <div style="display:grid;gap:10px;align-content:start">
+      <div id="live"></div>
+      <form id="typing" class="row"><input id="text" class="grow" style="width:auto" data-ph="typeHint" data-label="typeHint" autocomplete="off"><button data-t="send"></button></form>
+    </div>
+    <div id="log"></div>
+  </div>
+</dialog>
+
+<dialog id="settings">
+  <header><h1 class="grow" data-t="providers"></h1><button id="closesettings" data-t="close"></button></header>
+  <div class="body">
+    <div id="plist" class="row"></div>
+    <label><span data-t="addProvider"></span><select id="preset"></select></label>
+    <form id="pform" style="display:grid;gap:12px" hidden>
+      <p id="phint" class="soft"></p>
+      <label><span data-t="name"></span><input name="name" autocomplete="off"></label>
+      <label id="purl"><span data-t="address"></span><input name="base_url" autocomplete="off"></label>
+      <label id="pkey"><span data-t="key"></span><input name="api_key" type="password" autocomplete="new-password"></label>
+      <div class="row" style="align-items:end">
+        <label class="grow"><span data-t="model"></span><input name="model" list="models" autocomplete="off"></label>
+        <button type="button" id="loadmodels" data-t="listModels"></button>
+      </div>
+      <datalist id="models"></datalist>
+      <div class="row">
+        <label><span data-t="coords"></span><select name="coords"><option value="pixel" data-t="cPixel"></option><option value="norm1000" data-t="cNorm"></option></select></label>
+        <label><span data-t="parallel"></span><input name="max_parallel" type="number" min="1" max="50"></label>
+      </div>
+      <p id="presult" role="status"></p>
+      <div class="row">
+        <button class="go" data-t="save"></button>
+        <button type="button" id="ptest" data-t="test"></button>
+        <span class="grow"></span>
+        <button type="button" id="pdelete" class="stop" data-t="remove"></button>
+      </div>
+    </form>
+  </div>
+</dialog>
+<div id="toast" popover="manual" role="status"></div>
+
+<script>
+const EN = {
+  size: "Preview size", stopAll: "Stop everything", providers: "AI providers", newTask: "New task", taskHint: "What should happen on the phones? For example: open Settings and tell me the iOS version.",
+  provider: "AI provider", approval: "Ask me first", apRisky: "before risky steps", apEvery: "before every step", apNever: "never", maxSteps: "Max steps",
+  tasks: "Tasks", home: "Home", lock: "Lock", close: "Close", typeHint: "Type into the phone", send: "Type", addProvider: "Add a provider", name: "Name", address: "Address (OpenAI-compatible)",
+  key: "API key", model: "Model", listModels: "List models", coords: "Coordinates", cPixel: "pixels", cNorm: "0 to 1000", parallel: "Requests at once", save: "Save", test: "Test", remove: "Remove",
+  count: (r, n) => `${r} of ${n} phones ready`, run: n => `Run on ${n} ${n === 1 ? "phone" : "phones"}`, pick: "Choose phones", all: "Select all", none: "Clear selection",
+  addFirst: "Add an AI provider first", noRuns: "Nothing has run yet.", needYou: "Waiting for you", allow: "Allow", deny: "Refuse", answer: "Answer", pause: "Pause", resume: "Resume", stop: "Stop",
+  s_queued: "Queued", s_running: "Working", s_paused: "Paused", s_waiting: "Waiting for you", s_done: "Done", s_failed: "Failed", s_stopped: "Stopped", pausing: "Pausing after this step",
+  steps: (n, m) => `step ${n} of ${m}`, tokens: n => `${n} tokens`, choose: "Choose…", testing: "Testing: the model looks at a picture and must hit a button…", testOk: "Works: the model sees the screen and hits the button.",
+  testCoords: "Works, but with the other kind of coordinates. I switched it for you, save to keep it.", testBad: a => `The model answered but missed the button, so it is not suited to this. Its answer: ${a}`,
+  saved: "Saved", keyKept: "saved, leave empty to keep it", keyHint: "key, or env:NAME to read an environment variable", loadingScreen: "Waiting for the picture", offline: "The iPhone Fleet program is not running.",
+  modelsLoaded: n => `${n} models found, pick one in the Model field.`, noList: "This provider has no model list. Leave the field empty for its default.",
+  noPhones: "No iPhones yet", noPhonesText: "Plug an iPhone into this computer, unlock it and tap Trust.", noUsb: "This computer cannot talk to iPhones yet",
+  noUsbText: "On Windows, install iTunes from apple.com (not from the Microsoft Store) and restart this program. On Linux, install usbmuxd.",
+  h_codex_cli: "Uses your ChatGPT plan through the Codex CLI. Install it and run “codex login” once. No API key needed.", h_claude_cli: "Uses your Claude plan through Claude Code. Install it and sign in once. No API key needed.",
+  h_ollama: "Free and private. The model must be able to see images, for example qwen3-vl.", other: "PL",
+};
+const PL = {
+  size: "Wielkość podglądu", stopAll: "Zatrzymaj wszystko", providers: "Dostawcy AI", newTask: "Nowe zadanie", taskHint: "Co ma się stać na telefonach? Na przykład: otwórz Ustawienia i podaj wersję iOS.",
+  provider: "Dostawca AI", approval: "Pytaj mnie", apRisky: "przed ryzykownym krokiem", apEvery: "przed każdym krokiem", apNever: "nigdy", maxSteps: "Limit kroków",
+  tasks: "Zadania", home: "Ekran główny", lock: "Zablokuj", close: "Zamknij", typeHint: "Wpisz tekst na telefonie", send: "Wpisz", addProvider: "Dodaj dostawcę", name: "Nazwa", address: "Adres (zgodny z OpenAI)",
+  key: "Klucz API", model: "Model", listModels: "Pokaż modele", coords: "Współrzędne", cPixel: "piksele", cNorm: "od 0 do 1000", parallel: "Zapytań naraz", save: "Zapisz", test: "Sprawdź", remove: "Usuń",
+  count: (r, n) => `Gotowe telefony: ${r} z ${n}`, run: n => `Uruchom (telefony: ${n})`, pick: "Zaznacz telefony", all: "Zaznacz wszystkie", none: "Odznacz",
+  addFirst: "Najpierw dodaj dostawcę AI", noRuns: "Nic jeszcze nie uruchomiono.", needYou: "Czeka na Ciebie", allow: "Zezwól", deny: "Odmów", answer: "Odpowiedz", pause: "Wstrzymaj", resume: "Wznów", stop: "Zatrzymaj",
+  s_queued: "W kolejce", s_running: "Pracuje", s_paused: "Wstrzymane", s_waiting: "Czeka na Ciebie", s_done: "Gotowe", s_failed: "Nie udało się", s_stopped: "Zatrzymane", pausing: "Zatrzyma się po tym kroku",
+  steps: (n, m) => `krok ${n} z ${m}`, tokens: n => `tokeny: ${n}`, choose: "Wybierz…", testing: "Sprawdzam: model ogląda obrazek i ma trafić w przycisk…", testOk: "Działa: model widzi ekran i trafia w przycisk.",
+  testCoords: "Działa, ale z drugim rodzajem współrzędnych. Przestawiłem to, zapisz, żeby zostało.", testBad: a => `Model odpowiedział, ale nie trafił w przycisk, więc się do tego nie nadaje. Jego odpowiedź: ${a}`,
+  saved: "Zapisano", keyKept: "zapisany, zostaw puste, żeby go nie zmieniać", keyHint: "klucz albo env:NAZWA, żeby czytać zmienną środowiskową", loadingScreen: "Czekam na obraz", offline: "Program iPhone Fleet nie działa.",
+  modelsLoaded: n => `Znalezione modele: ${n}. Wybierz w polu Model.`, noList: "Ten dostawca nie podaje listy modeli. Puste pole oznacza model domyślny.",
+  noPhones: "Nie ma jeszcze żadnego iPhone'a", noPhonesText: "Podłącz iPhone'a do komputera, odblokuj go i stuknij Zaufaj.", noUsb: "Ten komputer nie umie jeszcze rozmawiać z iPhone'ami",
+  noUsbText: "Na Windowsie zainstaluj iTunes ze strony apple.com (nie ze sklepu Microsoft) i uruchom ten program ponownie. Na Linuksie zainstaluj usbmuxd.",
+  h_codex_cli: "Korzysta z Twojego planu ChatGPT przez Codex CLI. Zainstaluj go i raz uruchom „codex login”. Klucz API nie jest potrzebny.", h_claude_cli: "Korzysta z Twojego planu Claude przez Claude Code. Zainstaluj go i raz się zaloguj. Klucz API nie jest potrzebny.",
+  h_ollama: "Darmowe i prywatne. Model musi umieć oglądać obrazy, na przykład qwen3-vl.", other: "EN",
+};
+// What the phone processes say, in Polish. Anything else is shown as it is.
+const DETAILS_PL = [
+  [/^Unlock the phone and tap Trust if it asks/, "Odblokuj telefon i stuknij Zaufaj, jeśli zapyta"],
+  [/^Unlock the phone with its passcode/, "Odblokuj telefon kodem"],
+  [/^Unlock the phone, reconnect.*/, "Odblokuj telefon, podłącz kabel ponownie i stuknij Zaufaj"],
+  [/^Turn on Settings.*/, "Włącz Ustawienia > Prywatność i ochrona > Tryb dewelopera i uruchom telefon ponownie"],
+  [/^iOS (\S+) needs WebDriverAgent.*/, "iOS $1 wymaga jednorazowej instalacji WebDriverAgent, zobacz docs/webdriveragent.md"],
+  [/^Opening the tunnel/, "Otwieram połączenie"], [/^Mounting Apple.*/, "Wgrywam obraz deweloperski Apple (za pierwszym razem pobiera go z sieci)"],
+  [/^Starting the screen stream/, "Uruchamiam obraz"], [/^Starting WebDriverAgent/, "Uruchamiam WebDriverAgent"], [/^(Starting|Looking for the phone)$/, "Łączę się"], [/^The connection ended/, "Połączenie przerwane, łączę ponownie"],
+];
+const $ = id => document.getElementById(id);
+let lang = localStorage.lang || (navigator.language.startsWith("pl") ? "pl" : "en"), T;
+let state = { devices: [], runs: [], providers: [], usb_error: null }, open = null, editing = null, presets = {};
+const picked = new Set();
+const FINAL = ["done", "failed", "stopped"];
+
+function h(tag, props, ...children) {
+  const el = Object.assign(document.createElement(tag), props);
+  el.append(...children.filter(c => c != null));
+  return el;
+}
+// Redraw a part of the page only when what it shows has changed, so nothing loses focus.
+function paint(el, data, draw) {
+  const now = lang + JSON.stringify(data);
+  if (el.painted === now) return;
+  el.painted = now;
+  el.replaceChildren(...draw().filter(c => c != null));
+}
+let toastTimer;
+function toast(text) {
+  const el = $("toast");
+  el.textContent = text;
+  el.hidePopover(); el.showPopover();  // to the top of the top layer, above an open dialog
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.hidePopover(), 5000);
+}
+async function api(method, path, body) {
+  let r;
+  try { r = await fetch("/api" + path, { method, body: body && JSON.stringify(body) }); }
+  catch { throw new Error(T.offline); }
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+  return r.json();
+}
+const attempt = async work => { try { return await work(); } catch (e) { toast(e.message); } };
+const detail = d => lang === "pl" ? DETAILS_PL.reduce((s, [a, b]) => s.replace(a, b), d.detail || "") : d.detail || "";
+const current = udid => state.runs.findLast(r => r.udid === udid && !["queued", ...FINAL].includes(r.status));
+
+function translate() {
+  T = lang === "pl" ? PL : EN;
+  document.documentElement.lang = lang;
+  for (const el of document.querySelectorAll("[data-t]")) el.textContent = T[el.dataset.t];
+  for (const el of document.querySelectorAll("[data-ph]")) el.placeholder = T[el.dataset.ph];
+  for (const el of document.querySelectorAll("[data-label]")) el.ariaLabel = T[el.dataset.label];
+  $("lang").textContent = T.other;
+  $("preset").replaceChildren(h("option", { value: "" }, T.choose), ...Object.entries(presets).map(([id, p]) => h("option", { value: id }, p.name)));
+}
+
+function controls(run) {
+  const send = (command, body) => attempt(async () => { await api("POST", `/runs/${run.id}/${command}`, body); refresh(); });
+  if (FINAL.includes(run.status)) return null;
+  return h("div", { className: "row" },
+    run.status === "queued" ? null : run.pausing
+      ? h("button", { onclick: () => send("resume") }, T.resume) : h("button", { onclick: () => send("pause") }, T.pause),
+    h("button", { className: "stop", onclick: () => send("stop") }, T.stop));
+}
+function question(run) {
+  if (!run.question) return null;
+  const send = answer => attempt(async () => { await api("POST", `/runs/${run.id}/answer`, { answer }); refresh(); });
+  const box = h("div", { style: "display:grid;gap:8px" }, h("p", { className: "question" }, run.question.text));
+  if (run.question.kind === "approval") box.append(h("div", { className: "row" },
+    h("button", { className: "go", onclick: () => send(true) }, T.allow), h("button", { className: "stop", onclick: () => send(false) }, T.deny)));
+  else {
+    const input = h("input", { required: true, ariaLabel: T.answer, autocomplete: "off", style: "width:auto", className: "grow" });
+    box.append(h("form", { className: "row", onsubmit: e => { e.preventDefault(); send(input.value); } }, input, h("button", { className: "go" }, T.answer)));
+  }
+  return box;
+}
+function runHead(run) {
+  const label = h("span", { className: "state" }, run.pausing && run.status === "running" ? T.pausing : T["s_" + run.status]);
+  label.dataset.s = run.status;
+  return h("div", { className: "row" }, label, h("span", { className: "soft" }, [run.device, T.steps(run.step_count, run.max_steps), run.provider].join(" · ")));
+}
+
+function drawPhones() {
+  const grid = $("phones"), cards = new Map([...grid.children].map(c => [c.dataset.udid, c]));
+  for (const [udid, card] of cards) if (!state.devices.some(d => d.udid === udid)) { card.remove(); picked.delete(udid); }
+  state.devices.forEach((d, i) => {
+    let card = cards.get(d.udid);
+    if (!card) {
+      const box = h("input", { type: "checkbox", onchange: e => { e.target.checked ? picked.add(d.udid) : picked.delete(d.udid); drawComposer(); } });
+      card = h("div", { className: "phone" }, h("button", { className: "screen", onclick: () => show(d.udid) }, h("img", { alt: "", hidden: true }), h("span")),
+        h("label", {}, box, h("span")), h("div", { className: "doing" }));
+      card.dataset.udid = d.udid;
+    }
+    if (grid.children[i] !== card) grid.insertBefore(card, grid.children[i] || null);
+    const run = current(d.udid), name = d.name || d.udid;
+    card.dataset.status = d.status;
+    card.dataset.run = run ? run.status : "";
+    card.querySelector("input").checked = picked.has(d.udid);
+    card.querySelector("label span").textContent = name;
+    card.querySelector(".screen").ariaLabel = name;
+    card.querySelector("img").hidden = d.status !== "ready" || !card.querySelector("img").src;
+    card.querySelector(".screen span").hidden = !card.querySelector("img").hidden;
+    card.querySelector(".screen span").textContent = d.status === "ready" ? T.loadingScreen : detail(d);
+    card.querySelector(".doing").textContent = run ? (run.question?.text || run.last?.thought || T["s_" + run.status]) : d.ios && d.ios !== "demo" ? "iOS " + d.ios : "";
+  });
+  const notice = state.usb_error && !state.devices.some(d => d.ios !== "demo") ? "noUsb" : state.devices.length ? "" : "noPhones";
+  $("notice").hidden = !notice;
+  $("notice").style.marginBottom = state.devices.length ? "16px" : 0;
+  paint($("notice"), notice, () => notice ? [h("h2", {}, T[notice]), h("p", {}, T[notice + "Text"])] : []);
+}
+function drawComposer() {
+  const n = picked.size, ready = state.providers.length > 0;
+  paint($("provider"), state.providers.map(p => [p.id, p.name, p.model]), () => {
+    const wanted = $("provider").value || localStorage.provider;
+    queueMicrotask(() => { if (state.providers.some(p => p.id === wanted)) $("provider").value = wanted; });
+    return state.providers.map(p => h("option", { value: p.id }, p.model ? `${p.name}: ${p.model}` : p.name));
+  });
+  $("start").textContent = !ready ? T.addFirst : n ? T.run(n) : T.pick;
+  $("start").disabled = ready && !n;
+  $("all").textContent = n ? T.none : T.all;
+  $("all").hidden = !state.devices.length;
+}
+function draw() {
+  $("size").value = localStorage.size || (state.devices.length > 8 ? 110 : 168);  // 20 phones fit on one screen
+  $("phones").style.setProperty("--size", $("size").value + "px");
+  $("count").textContent = T.count(state.devices.filter(d => d.status === "ready").length, state.devices.length);
+  $("stopall").disabled = state.runs.every(r => FINAL.includes(r.status));
+  drawPhones();
+  drawComposer();
+  const waiting = state.runs.filter(r => r.question);
+  $("waiting").hidden = !waiting.length;
+  document.title = (waiting.length ? `(${waiting.length}) ` : "") + "iPhone Fleet";
+  paint($("waiting"), waiting.map(r => [r.id, r.question]), () => [h("h2", {}, T.needYou),
+    ...waiting.map(r => h("div", { className: "run" }, h("strong", {}, r.device), question(r)))]);
+  const shown = state.runs.slice(0, 40);
+  paint($("runs"), shown.map(r => [r.id, r.status, r.pausing, r.step_count, r.result]), () => shown.length ? shown.map(r =>
+    h("div", { className: "run" }, runHead(r), h("p", {}, r.task), r.result ? h("p", { className: "soft" }, r.result) : null, controls(r)))
+    : [h("p", { className: "soft" }, T.noRuns)]);
+}
+
+async function refresh() {
+  try { state = await api("GET", "/state"); draw(); await drawDetail(); }
+  catch (e) { $("count").textContent = e.message; }
+}
+
+// Previews: small pictures about once a second, only while the page is visible.
+async function previews() {
+  for (;;) {
+    if (!document.hidden && !open) await Promise.all(state.devices.filter(d => d.status === "ready").map(async d => {
+      const r = await fetch(`/api/devices/${d.udid}/preview`).catch(() => null);
+      if (r?.status !== 200) return;
+      const url = URL.createObjectURL(await r.blob()), img = document.querySelector(`.phone[data-udid="${CSS.escape(d.udid)}"] img`);
+      if (!img) return URL.revokeObjectURL(url);
+      const old = img.src;
+      img.onload = () => { if (old) URL.revokeObjectURL(old); };
+      img.src = url;
+    }));
+    await new Promise(r => setTimeout(r, 900));
+  }
+}
+
+// One phone, live
+function show(udid) {
+  open = udid;
+  $("log").painted = $("live").painted = null;
+  $("detail").showModal();
+  drawDetail();
+}
+$("detail").addEventListener("close", () => { open = null; $("live").replaceChildren(); $("log").replaceChildren(); });
+$("closedetail").onclick = () => $("detail").close();
+const act = action => attempt(() => api("POST", `/devices/${open}/act`, action));
+for (const b of document.querySelectorAll("[data-b]")) b.onclick = () => act({ action: "button", button: b.dataset.b });
+$("typing").onsubmit = e => { e.preventDefault(); if ($("text").value) act({ action: "type", text: $("text").value }).then(r => { if (r) $("text").value = ""; }); };
+
+async function drawDetail() {
+  if (!open) return;
+  const d = state.devices.find(d => d.udid === open);
+  if (!d) return $("detail").close();
+  $("dname").textContent = (d.name || d.udid) + (d.ios && d.ios !== "demo" ? ` · iOS ${d.ios}` : "");
+  paint($("live"), [d.udid, d.status, d.live_url, d.status === "ready" ? "" : d.detail], () => d.status !== "ready" ? [h("p", {}, detail(d))]
+    : [d.live_url ? h("iframe", { src: d.live_url, title: d.name, allow: "clipboard-read; clipboard-write; autoplay; fullscreen" }) : touchable(d.udid)]);
+  const mine = state.runs.filter(r => r.udid === open).slice(0, 5), at = open;
+  if ($("log").painted === lang + JSON.stringify(mine)) return;
+  const full = await Promise.all(mine.map(r => api("GET", `/runs/${r.id}`)));
+  if (open !== at) return;
+  paint($("log"), mine, () => full.length ? full.map(r => h("section", { className: "run" }, runHead(r), h("h2", {}, r.task),
+    r.question ? h("div", { className: "box call" }, question(r)) : null, controls(r), r.result ? h("p", {}, r.result) : null,
+    h("ol", { reversed: true }, ...r.steps.toReversed().map(s => h("li", { value: s.n }, s.thought || "", h("br"),
+      h("code", {}, [s.action && JSON.stringify(s.action, (k, v) => typeof v === "number" ? +v.toFixed(3) : v), s.outcome].filter(Boolean).join(" → "))))),
+    h("p", { className: "soft" }, T.tokens(r.tokens_in + r.tokens_out)))) : [h("p", { className: "soft" }, T.noRuns)]);
+}
+function touchable(udid) {
+  const img = h("img", { src: `/api/devices/${udid}/live`, alt: "", draggable: false });
+  let from = null;
+  const at = e => { const b = img.getBoundingClientRect(), c = v => Math.min(Math.max(v, 0), 1); return [c((e.clientX - b.x) / b.width), c((e.clientY - b.y) / b.height)]; };
+  img.onpointerdown = e => { img.setPointerCapture(e.pointerId); from = [...at(e), e.timeStamp]; };
+  img.onpointercancel = () => { from = null; };
+  img.onpointerup = e => {
+    if (!from) return;
+    const [x1, y1, t] = from, [x2, y2] = at(e), held = (e.timeStamp - t) / 1000;
+    from = null;
+    if (Math.hypot(x2 - x1, y2 - y1) > .02) act({ action: "swipe", x1, y1, x2, y2, seconds: Math.min(Math.max(held, .1), 3) });
+    else act({ action: held > .5 ? "long_press" : "tap", x: x1, y: y1 });
+  };
+  return img;
+}
+
+// New task
+$("composer").onsubmit = e => {
+  e.preventDefault();
+  if (!state.providers.length) return openSettings();
+  localStorage.provider = $("provider").value;
+  attempt(async () => {
+    await api("POST", "/runs", { udids: [...picked], task: $("task").value, provider: $("provider").value, approval: $("approval").value, max_steps: +$("steps").value });
+    $("task").value = "";
+    refresh();
+  });
+};
+$("start").onclick = e => { if (!state.providers.length) { e.preventDefault(); openSettings(); } };
+$("all").onclick = () => { if (picked.size) picked.clear(); else state.devices.forEach(d => picked.add(d.udid)); draw(); };
+$("stopall").onclick = () => attempt(async () => { await api("POST", "/stop_all"); refresh(); });
+$("size").oninput = e => { localStorage.size = e.target.value; draw(); };
+$("lang").onclick = () => { localStorage.lang = lang = lang === "pl" ? "en" : "pl"; translate(); draw(); drawDetail(); };
+
+// Providers
+const form = $("pform");
+function openSettings() { form.hidden = true; editing = null; drawProviders(); $("settings").showModal(); }
+$("opensettings").onclick = openSettings;
+$("closesettings").onclick = () => $("settings").close();
+function drawProviders() { $("plist").replaceChildren(...state.providers.map(p => h("button", { onclick: () => edit(p.id, p, true) }, p.name))); }
+function edit(id, p, exists) {
+  editing = { id, type: p.type };
+  form.hidden = false;
+  for (const key of ["name", "base_url", "model", "coords", "max_parallel"]) form.elements[key].value = p[key] ?? "";
+  form.elements.api_key.value = "";
+  form.elements.api_key.placeholder = p.has_key ? T.keyKept : T.keyHint;
+  $("purl").hidden = p.type !== "openai";
+  $("pkey").hidden = p.type.endsWith("_cli");
+  $("phint").textContent = T["h_" + p.type] || (/:11434/.test(p.base_url) ? T.h_ollama : "");
+  $("pdelete").hidden = !exists;
+  $("presult").textContent = "";
+  $("models").replaceChildren();
+}
+$("preset").onchange = e => {
+  const p = presets[e.target.value];
+  if (!p) return;
+  let id = e.target.value, n = 2;
+  while (state.providers.some(x => x.id === id)) id = `${e.target.value}-${n++}`;
+  edit(id, p, false);
+  e.target.value = "";
+};
+const values = () => ({ ...Object.fromEntries(new FormData(form)), type: editing.type });
+form.onsubmit = e => {
+  e.preventDefault();
+  attempt(async () => { await api("PUT", `/providers/${editing.id}`, values()); await refresh(); drawProviders(); edit(editing.id, state.providers.find(p => p.id === editing.id), true); $("presult").textContent = T.saved; });
+};
+async function tryOut(button, command, before, after) {
+  button.disabled = true;
+  $("presult").textContent = before;
+  try { $("presult").textContent = after(await api("POST", `/providers/${editing.id}/${command}`, values())); }
+  catch (e) { $("presult").textContent = e.message; }
+  button.disabled = false;
+}
+$("loadmodels").onclick = e => tryOut(e.target, "models", "…", names => { $("models").replaceChildren(...names.map(value => h("option", { value }))); return names.length ? T.modelsLoaded(names.length) : T.noList; });
+$("ptest").onclick = e => tryOut(e.target, "check", T.testing, r => {
+  if (!r.ok) return T.testBad(r.answer);
+  if (r.coords === form.elements.coords.value) return T.testOk;
+  form.elements.coords.value = r.coords;
+  return T.testCoords;
+});
+$("pdelete").onclick = () => attempt(async () => { await api("DELETE", `/providers/${editing.id}`); await refresh(); form.hidden = true; drawProviders(); });
+
+translate();
+(async () => {
+  previews();
+  attempt(async () => { presets = await api("GET", "/presets"); translate(); });
+  for (;;) { await refresh(); await new Promise(r => setTimeout(r, 1000)); }
+})();
+</script>
+</body>
+</html>
