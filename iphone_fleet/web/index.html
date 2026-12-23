@@ -120,6 +120,7 @@ svg.i { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-widt
 #tools button:hover { color: var(--ink); background: var(--veil) }
 #tools button[aria-expanded=true], #tools button[aria-pressed=true] { color: light-dark(#fff, #0b0d10); background: var(--ink) }
 #tools select { width: auto; max-width: 210px; field-sizing: content; background: none; appearance: none; padding: 7px 10px; font-size: 13.5px; color: var(--soft); border-radius: 99px; cursor: pointer; text-overflow: ellipsis }
+#approval { flex: none; max-width: none !important } #provider { min-width: 0 }
 #tools select:hover { color: var(--ink); background: var(--veil) }
 .fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .45s var(--ease) }
 .fold.open { grid-template-rows: 1fr }
@@ -359,7 +360,7 @@ html[lang=pl] [data-l=en], html[lang=en] [data-l=pl] { display: none !important 
 <li>Nie odblokuje telefonu z kodem i nie słyszy dźwięku. Może się pomylić, więc ważne rzeczy sprawdzaj.</li>
 <li>„Pyta o ryzyko” polega na ocenie modelu. Pełną kontrolę daje „Pyta o każdy krok”.</li></ul></section>
 <section><h2>Który iPhone co potrafi</h2>
-<ul><li><b>iOS 17.4 i nowszy:</b> wszystko, bez instalowania czegokolwiek na telefonie.</li>
+<ul><li><b>iOS 17.4 i nowszy:</b> wszystko, bez instalowania czegokolwiek na telefonie. Na prawdziwym telefonie sprawdzono dotąd iOS 17.6.</li>
 <li><b>iOS 15 i 16</b> (iPhone 7, 8, X): od razu podgląd, aplikacje i lokalizacja. Dotyk i pisanie wymagają małej aplikacji pomocniczej. Program instaluje ją sam na wszystkich takich telefonach, gdy raz podasz klucz konta Apple Developer (99 USD rocznie, do 100 telefonów). Kroki znajdziesz w Ustawieniach, w zakładce Telefony.</li>
 <li>Tryb dewelopera program włączy sam, jeśli pozwolisz na to w Ustawieniach, a telefon nie ma kodu. „Zaufaj” musisz stuknąć na telefonie.</li>
 <li>„Przygotuj telefony do pracy” w Ustawieniach wyłącza zasypianie i ustawia czarną tapetę, przez co obraz jest prawie trzy razy płynniejszy.</li></ul></section>
@@ -411,7 +412,7 @@ claude mcp add iphone-fleet -- iphone-fleet PORTmcp
 <li>It cannot unlock a phone with a passcode or hear sound. It can be wrong, so check what matters.</li>
 <li>“Asks about risk” relies on the model's judgement. “Asks every step” gives full control.</li></ul></section>
 <section><h2>What each iPhone can do</h2>
-<ul><li><b>iOS 17.4 and newer:</b> everything, with nothing installed on the phone.</li>
+<ul><li><b>iOS 17.4 and newer:</b> everything, with nothing installed on the phone. Only iOS 17.6 has been tried on a real phone so far.</li>
 <li><b>iOS 15 and 16</b> (iPhone 7, 8, X): the picture, apps and location at once. Touch and typing need a small helper app. The program installs it on all such phones by itself once you enter the key of an Apple Developer account (99 USD a year, up to 100 phones). The steps are in Settings, under Phones.</li>
 <li>The program turns on Developer Mode by itself, if you allow that in Settings and the phone has no passcode. Trust has to be tapped on the phone.</li>
 <li>“Prepare the phones for work” in Settings keeps them from falling asleep and sets a black wallpaper, which makes the picture almost three times smoother.</li></ul></section>
@@ -462,7 +463,7 @@ const WORDS = {
     everyone: "Wszystkie telefony", keepGroup: "Zapisz zaznaczone jako grupę", groupName: "Nazwa grupy", remove: "Usuń", pickFirst: "Zaznacz telefony, żeby zapisać je jako grupę.",
     noSecrets: "Nie wpisuj tu haseł, bo trafią do AI i historii. Zapisz je w Loginach.", allow: "Zezwól", deny: "Odmów", allowAll: n => `Zezwól na wszystkie (${n})`, answer: "Odpowiedz", more: n => `i jeszcze ${n}`, pause: "Wstrzymaj", resume: "Wznów", stop: "Zatrzymaj", copy: "Kopiuj wyniki", copyCode: "Kopiuj", copied: "Skopiowano", again: "Powtórz", noRuns: "Tu zobaczysz zadania i ich wyniki.", doneOf: (a, b, bad) => `${a} z ${b} zrobione${bad ? `, nieudane: ${bad}` : ""}`,
     s_queued: "W kolejce", s_running: "Pracuje", s_paused: "Wstrzymane", s_waiting: "Czeka na Ciebie", s_done: "Zrobione", s_failed: "Nie udało się", s_stopped: "Zatrzymane", tokens: n => `Tokeny: ${n}`,
-    a_tap: "stuknięcie", a_double_tap: "podwójne stuknięcie", a_long_press: "przytrzymanie", a_swipe: "przesunięcie", a_scroll: a => `przewinięcie ${{ up: "w górę", down: "w dół", left: "w lewo", right: "w prawo" }[a.direction]}`, a_type: a => `wpisanie „${a.text}”`, a_key: a => `klawisz ${a.key}`, a_button: a => a.button === "home" ? "ekran główny" : `przycisk ${a.button}`, a_open_app: a => `otwarcie: ${a.app}`, a_set_location: "zmiana lokalizacji", a_reset_location: "prawdziwa lokalizacja", a_login: a => `wpisanie ${a.field === "password" ? "hasła" : "loginu"}: ${a.login}`, a_wait: "czekanie", a_ask_user: "pytanie do Ciebie", a_done: "koniec", unchanged: "ekran się nie zmienił",
+    a_tap: "stuknięcie w miejsce zaznaczone na ekranie", a_tap_text: a => `stuknięcie „${a.text}”`, a_open_url: a => `otwarcie strony: ${a.url}`, a_double_tap: "podwójne stuknięcie", a_long_press: "przytrzymanie", a_swipe: "przesunięcie", a_scroll: a => `przewinięcie ${{ up: "w górę", down: "w dół", left: "w lewo", right: "w prawo" }[a.direction]}`, a_type: a => `wpisanie „${a.text}”`, a_key: a => `klawisz ${a.key}`, a_button: a => a.button === "home" ? "ekran główny" : `przycisk ${a.button}`, a_open_app: a => `otwarcie: ${a.app}`, a_set_location: "zmiana lokalizacji", a_reset_location: "prawdziwa lokalizacja", a_login: a => `wpisanie ${a.field === "password" ? "hasła" : "loginu"}: ${a.login}`, a_wait: "czekanie", a_ask_user: "pytanie do Ciebie", a_done: "koniec", unchanged: "ekran się nie zmienił",
     yourModels: "Twoje modele", addModel: "Dodaj", name: "Nazwa", address: "Adres (zgodny z OpenAI)", key: "Klucz API", model: "Model", quit: "Zamknij program", quitAsk: "Zamknąć iPhone Fleet? Zadania się zatrzymają, a telefony rozłączą.", quitDone: "Program jest zamknięty. Możesz zamknąć tę kartę.", advanced: "Zaawansowane", coords: "Współrzędne", cPixel: "piksele", cNorm: "od 0 do 1000", parallel: "Zapytań naraz", save: "Zapisz", test: "Sprawdź", listModels: "Pokaż modele", saved: "Zapisano.", keyKept: "zapisany, puste nie zmienia", keyHint: "klucz albo env:NAZWA",
     testing: "Model ogląda obrazek i ma trafić w przycisk…", testOk: "Działa: model widzi ekran i trafia w przycisk.", testCoords: "Działa, ale z drugim rodzajem współrzędnych. Przestawiłem to, zapisz, żeby zostało.", testBad: a => `Model nie trafił w przycisk, więc się do tego nie nadaje. Jego odpowiedź: ${a}`, found: n => `Znalezione modele: ${n}. Wybierz w polu Model.`, noList: "Ten dostawca nie podaje listy modeli.",
     h_codex_cli: "Korzysta z Twojego planu ChatGPT przez Codex CLI. Zainstaluj go i raz uruchom „codex login”.", h_claude_cli: "Korzysta z Twojego planu Claude przez Claude Code. Zainstaluj go i raz się zaloguj.", h_ollama: "Za darmo i prywatnie, na Twoim komputerze. Model musi widzieć obrazy.",
@@ -472,8 +473,8 @@ const WORDS = {
     yourLogins: "Zapisane loginy", newLogin: "Nowy login", service: "Aplikacja lub strona", user: "Login lub e-mail", password: "Hasło", onWhich: "Na których telefonach", everyPhone: "Na wszystkich", askEach: "Pytaj mnie przed każdym użyciem", hasPassword: "zapisane, puste nie zmienia",
     loginsHint: "AI widzi tylko nazwę i prosi program o wpisanie. Hasło wpisuje program, a na dysku jest zaszyfrowane. AI ogląda jednak ekran, więc używaj logowania tylko w polach, które ukrywają hasło kropkami. Hasło wpisane w zwykłe pole program od razu usuwa.", noLogins: "Nie ma jeszcze loginów dla tych telefonów.", addLogin: "Dodaj login", typeUser: "Wpisz login", typePassword: "Wpisz hasło",
     freeModel: "Darmowy model na tym komputerze", freeText: "Otwarty i bez odmów. Nic nie kosztuje, a zrzuty ekranu nie opuszczają komputera. Pobiera się raz, 3,3 GB, i potrzebuje karty graficznej z co najmniej 6 GB pamięci. Jeśli nie masz Ollamy, program ją zainstaluje.", freeGo: "Włącz jednym kliknięciem", l_start: "Uruchamiam Ollamę", l_install: "Instaluję Ollamę, to potrwa kilka minut", l_download: n => `Pobieram model: ${n}%`, l_ready: "Model jest gotowy. Zamknij ustawienia i wpisz krótkie, konkretne zadanie. Ten model rzadko ostrzega przed ryzykiem, więc na początek ustaw przy pasku „Pyta o każdy krok”.",
-    older: "Dotyk na iOS 15 i 16", olderHint: "Te telefony potrzebują małej aplikacji pomocniczej, WebDriverAgent. Apple uruchamia ją tylko z podpisem płatnego konta Apple Developer (99 USD rocznie, do 100 iPhone'ów). Podaj klucz raz, a program sam zarejestruje, podpisze i zainstaluje ją na każdym podłączonym telefonie. Na nowszych telefonach da płynniejszy obraz, instalujesz ją tam przyciskiem powyżej.",
-    kSteps: ["Zaloguj się na appstoreconnect.apple.com i otwórz Użytkownicy i dostęp > Integracje.", "Utwórz klucz zespołu z rolą Administrator i pobierz plik .p8. Apple pozwala pobrać go tylko raz.", "Przepisz stamtąd Issuer ID oraz Key ID i wskaż pobrany plik."],
+    older: "Dotyk na iOS 15 i 16", olderHint: "Te telefony potrzebują małej aplikacji pomocniczej, WebDriverAgent. Apple uruchamia ją tylko z podpisem płatnego konta Apple Developer (99 USD rocznie, do 100 iPhone'ów). Uwaga: z prawdziwym kontem nikt jeszcze tego nie sprawdził, zacznij od jednego telefonu. Podaj klucz raz, a program sam zarejestruje, podpisze i zainstaluje ją na każdym podłączonym telefonie. Na nowszych telefonach da płynniejszy obraz, instalujesz ją tam przyciskiem powyżej.",
+    kSteps: ["Załóż płatne konto na developer.apple.com/programs. Apple może sprawdzać dane przez kilka dni.", "Zaloguj się na appstoreconnect.apple.com i otwórz Użytkownicy i dostęp > Integracje.", "Utwórz klucz zespołu z rolą Administrator i pobierz plik .p8. Apple pozwala pobrać go tylko raz.", "Przepisz stamtąd Issuer ID oraz Key ID i wskaż pobrany plik."],
     keyFile: "Plik klucza (.p8)", saveCheck: "Sprawdź i zapisz", kAsking: "Pytam Apple", kOk: n => `Klucz działa. iPhone'y zarejestrowane na koncie: ${n}. Aplikacja zainstaluje się sama.`, kSaved: "Klucz jest zapisany. Plik wskaż tylko, jeśli go zmieniasz.", kAsk: "Usunąć klucz? Zainstalowane aplikacje dalej działają.", install: "Zainstaluj", again: "Spróbuj ponownie", smooth: "Płynniejszy obraz", needKey: "Najpierw podaj klucz Apple poniżej.",
     autoDev: "Włączaj tryb dewelopera automatycznie", autoDevHint: "Dotyczy każdego podłączonego telefonu bez kodu blokady. Telefon uruchomi się przy tym ponownie i będzie słabiej chroniony.", prepare: "Przygotuj telefony do pracy", prepareHint: "AI ustawi autoblokadę na Nigdy, żeby telefony nie zasypiały, i czarną tapetę. Kolorowa tapeta spowalnia obraz prawie trzykrotnie, bo telefon długo pakuje każdy zrzut. Dotychczasowa tapeta zostaje w telefonie.",
     prepareTask: "Otwórz Ustawienia > Ekran i jasność > Autoblokada i wybierz Nigdy. Jeśli tej opcji nie ma, wybierz najdłuższy czas. Potem Ustawienia > Tapeta > Dodaj nową tapetę > Kolor (w górnym rzędzie, przewiń go w lewo) > czarny > Dodaj > Ustaw jako parę tapet. Zgadzam się na obie zmiany, nie pytaj o nie. Niczego nie usuwaj i niczego innego nie zmieniaj. Na koniec wróć na ekran główny.",
@@ -492,7 +493,7 @@ const WORDS = {
     everyone: "All phones", keepGroup: "Save the selection as a group", groupName: "Group name", remove: "Remove", pickFirst: "Select phones to save them as a group.",
     noSecrets: "Do not write passwords here, the AI and the history would have them. Save them under Logins.", allow: "Allow", deny: "Refuse", allowAll: n => `Allow all (${n})`, answer: "Answer", more: n => `and ${n} more`, pause: "Pause", resume: "Resume", stop: "Stop", copy: "Copy results", copyCode: "Copy", copied: "Copied", again: "Repeat", noRuns: "Tasks and their results appear here.", doneOf: (a, b, bad) => `${a} of ${b} done${bad ? `, failed: ${bad}` : ""}`,
     s_queued: "Queued", s_running: "Working", s_paused: "Paused", s_waiting: "Waiting for you", s_done: "Done", s_failed: "Failed", s_stopped: "Stopped", tokens: n => `Tokens: ${n}`,
-    a_tap: "tap", a_double_tap: "double tap", a_long_press: "long press", a_swipe: "swipe", a_scroll: a => `scroll ${a.direction}`, a_type: a => `type “${a.text}”`, a_key: a => `press ${a.key}`, a_button: a => `${a.button} button`, a_open_app: a => `open ${a.app}`, a_set_location: "change location", a_reset_location: "real location", a_login: a => `type the ${a.field === "password" ? "password" : "login"} for ${a.login}`, a_wait: "wait", a_ask_user: "ask you", a_done: "finish", unchanged: "the screen did not change",
+    a_tap: "tap where the screen is marked", a_tap_text: a => `tap “${a.text}”`, a_open_url: a => `open ${a.url}`, a_double_tap: "double tap", a_long_press: "long press", a_swipe: "swipe", a_scroll: a => `scroll ${a.direction}`, a_type: a => `type “${a.text}”`, a_key: a => `press ${a.key}`, a_button: a => `${a.button} button`, a_open_app: a => `open ${a.app}`, a_set_location: "change location", a_reset_location: "real location", a_login: a => `type the ${a.field === "password" ? "password" : "login"} for ${a.login}`, a_wait: "wait", a_ask_user: "ask you", a_done: "finish", unchanged: "the screen did not change",
     yourModels: "Your models", addModel: "Add", name: "Name", address: "Address (OpenAI-compatible)", key: "API key", model: "Model", quit: "Close the program", quitAsk: "Close iPhone Fleet? Its tasks stop and the phones are let go.", quitDone: "The program is closed. You can close this tab.", advanced: "Advanced", coords: "Coordinates", cPixel: "pixels", cNorm: "0 to 1000", parallel: "Requests at once", save: "Save", test: "Test", listModels: "List models", saved: "Saved.", keyKept: "saved, empty keeps it", keyHint: "key, or env:NAME",
     testing: "The model looks at a picture and must hit a button…", testOk: "Works: the model sees the screen and hits the button.", testCoords: "Works, but with the other kind of coordinates. I switched it for you, save to keep it.", testBad: a => `The model missed the button, so it is not suited to this. Its answer: ${a}`, found: n => `${n} models found, pick one in the Model field.`, noList: "This provider has no model list.",
     h_codex_cli: "Uses your ChatGPT plan through the Codex CLI. Install it and run “codex login” once.", h_claude_cli: "Uses your Claude plan through Claude Code. Install it and sign in once.", h_ollama: "Free and private, on your own computer. The model must be able to see images.",
@@ -502,8 +503,8 @@ const WORDS = {
     yourLogins: "Saved logins", newLogin: "New login", service: "App or site", user: "Login or e-mail", password: "Password", onWhich: "On which phones", everyPhone: "On all of them", askEach: "Ask me before each use", hasPassword: "saved, empty keeps it",
     loginsHint: "The AI only sees the name and asks the program to type. The program types the password, and on the disk it is encrypted. The AI does look at the screen though, so use logins only in fields that hide a password with dots. A password typed into an ordinary field is removed again at once.", noLogins: "There are no logins for these phones yet.", addLogin: "Add a login", typeUser: "Type login", typePassword: "Type password",
     freeModel: "Free model on this computer", freeText: "Open and without refusals. It costs nothing, and screenshots never leave this computer. It downloads once, 3.3 GB, and needs a graphics card with at least 6 GB of memory. If you do not have Ollama, the program installs it.", freeGo: "Turn on with one click", l_start: "Starting Ollama", l_install: "Installing Ollama, this takes a few minutes", l_download: n => `Downloading the model: ${n}%`, l_ready: "The model is ready. Close the settings and write a short, clear task. This model seldom warns about risks, so choose “Asks every step” beside the task bar at first.",
-    older: "Touch on iOS 15 and 16", olderHint: "These phones need a small helper app, WebDriverAgent. Apple only runs it when a paid Apple Developer account signed it (99 USD a year, up to 100 iPhones). Enter the key once, and the program registers, signs and installs it on every connected phone by itself. On newer phones it makes the picture smoother; there you install it with the button above.",
-    kSteps: ["Sign in at appstoreconnect.apple.com and open Users and Access > Integrations.", "Create a team key with the Admin role and download its .p8 file. Apple lets you download it only once.", "Copy the Issuer ID and the Key ID from there, and choose the downloaded file."],
+    older: "Touch on iOS 15 and 16", olderHint: "These phones need a small helper app, WebDriverAgent. Apple only runs it when a paid Apple Developer account signed it (99 USD a year, up to 100 iPhones). Note: nobody has tried this with a real account yet, so begin with one phone. Enter the key once, and the program registers, signs and installs it on every connected phone by itself. On newer phones it makes the picture smoother; there you install it with the button above.",
+    kSteps: ["Join the paid program at developer.apple.com/programs. Apple may take a few days to check your details.", "Sign in at appstoreconnect.apple.com and open Users and Access > Integrations.", "Create a team key with the Admin role and download its .p8 file. Apple lets you download it only once.", "Copy the Issuer ID and the Key ID from there, and choose the downloaded file."],
     keyFile: "Key file (.p8)", saveCheck: "Check and save", kAsking: "Asking Apple", kOk: n => `The key works. iPhones registered in the account: ${n}. The app will install itself.`, kSaved: "The key is saved. Choose a file only to change it.", kAsk: "Remove the key? Apps already installed keep working.", install: "Install", again: "Try again", smooth: "Smoother picture", needKey: "Enter the Apple key below first.",
     autoDev: "Turn on Developer Mode automatically", autoDevHint: "On every connected phone without a passcode. The phone restarts and is less protected afterwards.", prepare: "Prepare the phones for work", prepareHint: "The AI sets Auto-Lock to Never, so the phones do not fall asleep, and a black wallpaper. A colourful one makes the picture almost three times slower, because the phone takes long to pack each screenshot. The old wallpaper stays on the phone.",
     prepareTask: "Open Settings > Display & Brightness > Auto-Lock and choose Never. If there is no such option, choose the longest time. Then Settings > Wallpaper > Add New Wallpaper > Color (in the top row, scroll it to the left) > black > Add > Set as Wallpaper Pair. I agree to both changes, do not ask about them. Delete nothing and change nothing else. At the end go back to the home screen.",
@@ -521,6 +522,10 @@ const DETAILS_PL = [
   [/^iOS (\S+) only shows.*/, "iOS $1: tylko podgląd, otwieranie aplikacji i lokalizacja. Dotyk i pisanie wymagają WebDriverAgent"],
   [/^The phone has a passcode.*/, "Telefon ma kod blokady, więc tryb dewelopera można włączyć tylko w jego Ustawieniach"],
   [/^Stopped by the owner/, "Zatrzymane przez Ciebie"], [/^Stopped after (\d+) steps.*/, "Przerwane po $1 krokach, bez końca zadania"],
+  [/^no text field is active.*/, "żadne pole tekstowe nie jest aktywne, najpierw je stuknij"], [/^this field shows what is typed.*/, "to pole pokazuje wpisany tekst, więc nie jest na hasło. Hasło zostało od razu usunięte"],
+  [/^Stopped: a saved password can be read.*/, "Zatrzymane: zapisane hasło widać na ekranie i nie udało się go usunąć. Usuń je ręcznie"],
+  [/^gave up after five useless.*/, "Przerwane, bo model kręcił się w kółko. To, co zrobił wcześniej, zostaje, więc sprawdź telefon, zanim powtórzysz"],
+  [/^there is no text (.*) on the screen.*/, "na ekranie nie ma napisu $1"], [/^app (.*) is not installed.*/, "aplikacja $1 nie jest zainstalowana"], [/^no login (.*) for this phone.*/, "ten telefon nie ma loginu $1"],
   [/^Install Ollama from.*/, "Zainstaluj Ollamę ze strony ollama.com i kliknij ponownie"], [/^Ollama does not start.*/, "Ollama się nie uruchamia. Otwórz ją raz ręcznie i kliknij ponownie"], [/^The download keeps.*/, "Pobieranie ciągle się przerywa. Sprawdź internet i kliknij ponownie"],
   [/^Installing WebDriverAgent.*/, "Instaluję aplikację pomocniczą, to trwa około minuty"],
   [/^Apple refused the key.*/, "Apple odrzuciło klucz. Sprawdź Key ID, Issuer ID i plik .p8"],
@@ -716,7 +721,7 @@ function drawWall() {
     el.querySelector(".glass").ariaPressed = picked.has(d.udid);
     if (!name.isContentEditable && name.textContent !== title(d)) name.textContent = el.querySelector(".glass").ariaLabel = title(d);
     const note = run ? run.question?.text || run.last?.thought || T["s_" + run.status] : !isReady(d) ? inWords(d.detail) : last?.status === "queued" ? T.s_queued
-      : last ? inWords(last.result) || T["s_" + last.status] : [d.ios !== "demo" ? "iOS " + d.ios : "", watchOnly(d) ? T.watch : "", d.location ? d.location.join(", ") : ""].filter(Boolean).join(" · "), tag = el.querySelector(".tag span");
+      : last ? [d.location ? nameOf(d.location) : "", inWords(last.result) || T["s_" + last.status]].filter(Boolean).join(" · ") : [d.ios !== "demo" ? "iOS " + d.ios : "", watchOnly(d) ? T.watch : "", d.location ? nameOf(d.location) : ""].filter(Boolean).join(" · "), tag = el.querySelector(".tag span");
     if (tag.textContent !== note) tag.textContent = note;
     if (!isReady(d)) el.shown = false;
     el.querySelector(".screen").hidden = !el.shown;
@@ -937,6 +942,8 @@ function drawTop() {
 function drawLocal() {
   const l = state.local, have = state.providers.some(p => p.model === l?.model);
   if (!l || $("settings").open === false) return;
+  if (l.step === "ready" && have && !drawLocal.told) { drawLocal.told = true; const p = state.providers.find(p => p.model === l.model); edit(p.id, p, true); $("provider").value = localStorage.provider = p.id; }
+  if (l.busy) drawLocal.told = false;
   paint($("local"), [l, have], () => have && !l.busy && l.step !== "ready" ? [] : h("section", { className: "free" }, h("div", { className: "grow" }, h("h3", {}, T.freeModel), h("p", { className: "small soft" }, l.error ? inWords(l.error) : l.busy || l.step === "ready" ? (t => typeof t === "function" ? t(l.percent) : t)(T["l_" + l.step]) : T.freeText), l.busy ? h("progress", l.step === "download" ? { max: 100, value: l.percent } : { max: 100 }) : null),
     l.busy || l.step === "ready" && !l.error ? null : h("button", { type: "button", className: "main", onclick: () => attempt(async () => { await api("POST", "/local-model"); await refresh(); }) }, T.freeGo)));
 }
@@ -944,7 +951,7 @@ function drawIsland() {
   const to = targets(), n = to.length, one = n === 1 && phone(to[0]), model = state.providers.length > 0;
   $("who").querySelector("span").textContent = one && (hands || picked.size) ? title(one) : hands || picked.size ? T.some(n) : T.all(n);
   $("task").placeholder = hands ? T.hint(n) : model ? T.say : T.sayNone;
-  $("run").querySelector("span").textContent = model ? T.run : T.add;
+  $("run").querySelector("span").textContent = !model ? T.add : n > 1 ? `${T.run} · ${n}` : T.run;
   $("run").disabled = model && !n;
   $("control").ariaPressed = !!hands;
   $("control").querySelector("span").textContent = hands ? T.leave : T.control;
@@ -989,9 +996,9 @@ const nameOf = ([a, b]) => { const known = Object.entries(PLACES).find(([, [x, y
 function openTray(which, again) {
   tray = which === tray && !again ? null : which;
   for (const b of all("[data-tray]")) b.ariaExpanded = b.dataset.tray === tray;
-  if (tray) { $("tray").firstElementChild.firstElementChild.replaceChildren(...[TRAYS[tray]()].flat().filter(Boolean)); $("tray").querySelector("[autofocus]")?.focus(); }
   $("tray").classList.toggle("open", !!tray);
-  $("tray").firstElementChild.inert = !tray;
+  $("tray").firstElementChild.inert = !tray;  // before the focus, which nothing inert can take
+  if (tray) { $("tray").firstElementChild.firstElementChild.replaceChildren(...[TRAYS[tray]()].flat().filter(Boolean)); $("tray").querySelector("[autofocus]")?.focus(); }
 }
 for (const b of all("[data-tray]")) b.onclick = () => openTray(b.dataset.tray);
 const TRAYS = {
@@ -1026,7 +1033,7 @@ const TRAYS = {
     return [find, grid];
   },
   text() {
-    const text = h("textarea", { rows: 3, placeholder: T.typeHere, ariaLabel: T.typeHere, autofocus: true });
+    const text = h("textarea", { rows: 3, placeholder: T.typeHere, ariaLabel: T.typeHere, autofocus: true, onkeydown: e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (text.value) go(); } } });
     const go = async () => {
       if (!targets().length) return toast(T.noneReady);
       const each = Object.entries(perPhone(targets(), text.value)), same = new Set(each.map(x => x[1])).size < 2;
@@ -1043,7 +1050,7 @@ const TRAYS = {
       h("form", { className: "row", onsubmit: e => { e.preventDefault(); const m = own.value.trim().match(/^(-?\d+(?:\.\d+)?)[,;\s]+(-?\d+(?:\.\d+)?)$/); const town = PLACES[plain(own.value)]; m ? at(+m[1], +m[2]) : town ? at(...town) : toast(T.badPlace); } }, h("div", { className: "grow" }, own), h("button", { className: "main" }, T.set), h("button", { type: "button", onclick: () => go({ action: "reset_location" }) }, T.real))];
   },
   logins() {
-    const to = targets(), names = [...new Set(state.logins.filter(l => !l.phones.length || l.phones.some(u => to.includes(u))).map(l => l.name))], add = h("button", { type: "button", className: "quiet", onclick: () => openSettings("logins") }, T.addLogin);
+    const to = targets(), names = [...new Set(state.logins.filter(l => !l.phones.length || l.phones.some(u => to.includes(u))).map(l => l.name))], add = h("button", { type: "button", onclick: () => { openSettings("logins"); editLogin(null, [...picked]); } }, T.addLogin);
     const put = (login, field) => { const on = to.filter(u => state.logins.some(l => l.name === login && (!l.phones.length || l.phones.includes(u)))); together({ action: "login", login, field }, on).then(ok => ok && toast(T.typed)); };
     return [names.length ? h("div", { className: "list" }, names.map(n => h("div", { style: "padding-left:14px" }, h("b", { className: "grow" }, n), h("button", { type: "button", onclick: () => put(n, "user") }, T.typeUser), h("button", { type: "button", onclick: () => put(n, "password") }, T.typePassword)))) : h("p", { className: "soft", style: "padding-left:14px" }, T.noLogins), h("div", {}, add)];
   },
@@ -1059,7 +1066,7 @@ const TRAYS = {
 const inOrder = udids => state.devices.map(d => d.udid).filter(u => udids.includes(u));  // the same phone gets the same part again
 const perPhone = (udids, text) => Object.fromEntries(inOrder(udids).map((u, i) => [u, text.replace(/\{(?:telefon|phone)\}/gi, title(phone(u))).replace(/\{([^{}]*\|[^{}]*)\}/g, (_, list) => { const parts = list.split("|"); return parts[i % parts.length].trim(); })]));
 const start = (udids, task, texts) => api("POST", "/runs", { udids, task, provider: $("provider").value, approval: $("approval").value, max_steps: 60,
-  texts: texts || perPhone(udids, task), names: Object.fromEntries(udids.map(u => [u, title(phone(u))])) });
+  texts: texts || perPhone(udids, task), names: Object.fromEntries(udids.map(u => [u, title(phone(u))])), language: lang });
 $("say").onsubmit = e => {
   e.preventDefault();
   if (!state.providers.length) return openSettings("models");
@@ -1167,12 +1174,12 @@ $("kform").onsubmit = async e => {
 $("kdelete").onclick = () => confirm(T.kAsk) && attempt(async () => { await api("DELETE", "/apple-key"); await refresh(); editKey(); });
 $("rform").onsubmit = e => { e.preventDefault(); saveSettings({ rules: e.target.elements.rules.value }); };
 $("prepare").onclick = () => { $("settings").close(); $("task").value = T.prepareTask; $("task").focus(); };
-function editLogin(l) {
+function editLogin(l, meant = []) {
   const f = $("lform"), known = state.devices.map(d => d.udid);
   editing = { id: l?.id || crypto.randomUUID() };
   f.elements.name.value = l?.name || ""; f.elements.user.value = l?.user || ""; f.elements.password.value = ""; f.elements.password.placeholder = l?.has_password ? T.hasPassword : ""; f.elements.ask.checked = l?.ask ?? true;
   const tick = (value, text, on) => h("label", { className: "tick" }, h("input", { type: "checkbox", name: "on", value, checked: on }), text);
-  $("lphones").replaceChildren(tick("", T.everyPhone, !l?.phones.length), ...[...new Set([...known, ...(l?.phones || [])])].map(u => tick(u, phone(u) ? title(phone(u)) : u.slice(-6), !!l?.phones.includes(u))));
+  $("lphones").replaceChildren(tick("", T.everyPhone, !(l?.phones || meant).length), ...[...new Set([...known, ...(l?.phones || meant)])].map(u => tick(u, phone(u) ? title(phone(u)) : u.slice(-6), (l?.phones || meant).includes(u))));
   $("lphones").onchange = e => { const boxes = [...$("lphones").querySelectorAll("input")]; if (e.target.value) boxes[0].checked = !boxes.slice(1).some(b => b.checked); else if (e.target.checked) boxes.slice(1).forEach(b => { b.checked = false; }); else e.target.checked = true; };
   $("ldelete").hidden = !l;
   const button = (text, on, click) => { const b = h("button", { type: "button", onclick: click }, text); b.ariaPressed = on; return b; };

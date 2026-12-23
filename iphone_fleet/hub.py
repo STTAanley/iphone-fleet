@@ -57,7 +57,7 @@ class Device:
         self.process = None
         self.frame, self.frame_no = b"", 0
         self.typed = set()  # saved passwords typed here, to keep them out of what the AI and the history get
-        self.secret, self.helping = "", False  # the last of them; WebDriverAgent is being installed, or waits for it
+        self.helping = False  # WebDriverAgent is being installed, or waits for its turn
         self.wanted, self.following = (0, 0), None  # (size, lanes) the panels want, and the task that fetches it
 
     def start(self):
@@ -164,12 +164,13 @@ class Device:
             login = next((x for x in self.logins() if x["name"].lower() == wanted.lower()), None)
             if not login or field not in ("user", "password"):
                 raise ValueError(f"no login {wanted!r} for this phone, or field is not user or password")
-            action = {"action": "type", "text": unseal(login[field]), "secret": field == "password"}
+            action = {"action": "type", "text": unseal(login[field])}
             if not action["text"]:
                 raise ValueError(f"the login {wanted!r} has no {field}")
             if field == "password":
-                self.secret = action["text"]
-                self.typed.add(self.secret)
+                self.typed.add(action["text"])
+                await agent.type_password(self, action["text"])
+                return
         await self.call("POST", "/act", json=action)
 
     def hide(self, text):
@@ -329,10 +330,10 @@ class Hub:
             raise HTTPException(400, "add an AI provider first")
         return with_key({"id": provider_id, **self.providers[provider_id]})
 
-    def start_run(self, udid, task, provider_id, max_steps, approval, batch="", template="", name=""):
+    def start_run(self, udid, task, provider_id, max_steps, approval, batch="", template="", name="", language=""):
         device, provider = self.device(udid), self.provider(provider_id)
         run = agent.Run(udid, name or phone_label(device.state) or udid, task, provider, max_steps, approval)
-        run.batch, run.template = batch or run.id, template or task
+        run.batch, run.template, run.language = batch or run.id, template or task, language
         for old in [r for r in self.runs.values() if r.status in agent.FINAL][: max(0, len(self.runs) - MAX_RUNS_KEPT)]:
             del self.runs[old.id]
         self.runs[run.id] = run
@@ -459,6 +460,7 @@ def build_app(hub, port):
         }
         if panel in hub.panels:
             hub.panels[panel]["wants"] = wants
+            hub.panels[panel]["news"].set()  # what is known already is shown at once, not when something moves
             hub.look()
         return {"ok": panel in hub.panels}
 
@@ -582,11 +584,20 @@ def build_app(hub, port):
         for udid in udids:  # check them all before starting any
             hub.device(udid)
         texts, batch = body.get("texts") or {}, secrets.token_hex(6)  # texts: what differs per phone
+        language = {"pl": "Polish", "en": "English"}.get(body.get("language"), "")
         names = body.get("names") or {}  # as the panel shows them, so that the AI knows them too
         return [
             shown(
                 hub.start_run(
-                    u, str(texts.get(u) or task), provider, steps, approval, batch, task, str(names.get(u) or "")
+                    u,
+                    str(texts.get(u) or task),
+                    provider,
+                    steps,
+                    approval,
+                    batch,
+                    task,
+                    str(names.get(u) or ""),
+                    language,
                 )
             )
             for u in dict.fromkeys(udids)

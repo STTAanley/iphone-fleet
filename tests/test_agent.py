@@ -265,7 +265,7 @@ class Leaky(Phone):
     def __init__(self, secret, misread=None, deletes=True):
         super().__init__()
         self.password, self.misread, self.deletes = secret, misread or secret, deletes
-        self.secret, self.left, self.typed = "", 0, set()
+        self.left, self.typed = 0, set()
 
     def hide(self, text):
         for password in self.typed:
@@ -273,11 +273,13 @@ class Leaky(Phone):
         return text
 
     async def act(self, action):
+        if action["action"] == "login":  # as the hub does it
+            self.typed.add(self.password)
+            return await agent.type_password(self, self.password)
         await super().act(action)
         self.shade += 40
-        if action["action"] == "login":
-            self.secret, self.left = self.password, len(self.password)
-            self.typed.add(self.password)
+        if action["action"] == "type":
+            self.left = len(self.password)
         elif action["action"] == "key" and self.deletes:
             self.left -= 1
 
@@ -301,7 +303,7 @@ def test_a_password_in_a_readable_field_is_deleted_and_never_told(monkeypatch, s
     phone = Leaky(secret, misread)
     phone.typed.add("a much longer password typed here before")
     run, ok, _ = log_in(monkeypatch, phone)
-    assert ok and phone.acted == ["login"] + ["key"] * len(secret)  # not one letter more: that would be the owner's
+    assert ok and phone.acted == ["type"] + ["key"] * len(secret)  # not one letter more: that would be the owner's
     assert "not for passwords" in run.steps[0]["outcome"]
     assert run.steps[1]["thought"] == "I read •••" and run.result == "it is •••"
 
@@ -310,10 +312,21 @@ def test_a_password_field_that_hides_it_is_left_alone(monkeypatch):
     phone = Leaky("anna1")
     phone.misread = "•••••"
     run, ok, _ = log_in(monkeypatch, phone, other=["anna1990"])  # the user name above it contains the password
-    assert ok and phone.acted == ["login"] and run.steps[0]["outcome"] == "ok"
+    assert ok and phone.acted == ["type"] and run.steps[0]["outcome"] == "ok"
 
 
 def test_a_password_that_cannot_be_deleted_ends_the_task(monkeypatch):
-    with pytest.raises(RuntimeError, match="can be read") as e:
+    with pytest.raises(agent.PasswordShown, match="can be read") as e:
         log_in(monkeypatch, Leaky("Tajne-1", deletes=False))
     assert "Tajne" not in str(e.value)
+
+
+def test_a_text_is_not_typed_twice_by_a_forgetful_model(monkeypatch):
+    phone, note = Phone(), {"action": {"action": "type", "text": "Zamówić chleb"}}
+
+    async def read(jpeg):
+        return [("- Zamówić chleb", 0.5, 0.5)] if "type" in phone.acted else []
+
+    monkeypatch.setattr(agent.ocr, "read", read)
+    run, ok, _ = go(monkeypatch, phone, [note, note, {"action": TAP}, note, DONE])
+    assert ok and phone.acted == ["type", "tap"] and "typed this just now" in run.steps[1]["outcome"]

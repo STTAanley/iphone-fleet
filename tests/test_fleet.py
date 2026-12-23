@@ -387,6 +387,24 @@ def test_pictures_of_all_phones_over_one_connection(hub):
     assert hub.post("/api/watch/nobody", json={}).json() == {"ok": False}
 
 
+def test_a_panel_opened_later_sees_the_pictures_at_once(hub):
+    """Nothing moves on the phones, so without that it would stay black."""
+    for panel in ("first", "second"):
+        with hub.stream("GET", f"/api/pictures/{panel}", timeout=10) as stream:
+            data = stream.iter_raw()
+            next(data)
+            hub.post(f"/api/watch/{panel}", json={"demo-01": [500, 1], "demo-02": [500, 1]})
+            got = b""
+            while not (b"demo-01" in got and b"demo-02" in got):
+                got += next(data)
+            if panel == "first":
+                with hub.stream("GET", "/api/pictures/beside", timeout=10) as beside:  # the same size, so no new fetch
+                    more = beside.iter_raw()
+                    next(more)
+                    hub.post("/api/watch/beside", json={"demo-01": [500, 1]})
+                    assert len(next(more)) > 500
+
+
 def test_a_login_is_typed_but_never_shown(hub):
     login = {"name": "Shop", "user": "ann", "password": "s3cret pass", "phones": ["demo-01"]}
     assert hub.put("/api/logins/shop", json=login).status_code == 200
@@ -394,11 +412,17 @@ def test_a_login_is_typed_but_never_shown(hub):
     config = (hub.home / "config.json").read_text()
     assert "s3cret" not in hub.get("/api/state").text and (sys.platform != "win32" or "s3cret" not in config)
     act = lambda udid, **a: hub.post(f"/api/devices/{udid}/act", json=a).status_code
-    assert act("demo-01", action="open_app", app="Notes") == 200
-    assert act("demo-01", action="tap", x=0.5, y=0.2) == 200
-    before = hub.get("/api/devices/demo-01/screen").content
+    screen = lambda: hub.get("/api/devices/demo-01/screen").content
+    assert act("demo-01", action="open_app", app="Shop") == 200
+    assert act("demo-01", action="tap", x=0.5, y=0.29) == 200
+    before = screen()
     assert act("demo-01", action="login", login="shop", field="password") == 200
-    assert hub.get("/api/devices/demo-01/screen").content != before
+    assert screen() != before
+    if sys.platform == "win32":  # where the program can read the screen: in an ordinary field it is deleted again
+        assert act("demo-01", action="open_app", app="Notes") == act("demo-01", action="tap", x=0.5, y=0.2) == 200
+        before = screen()
+        assert act("demo-01", action="login", login="shop", field="password") == 400
+        assert screen() == before
     assert act("demo-02", action="login", login="shop", field="password") == 400  # meant for the other phone
     assert act("demo-01", action="login", login="shop", field="pin") == 400
     assert "s3cret" not in "".join(f.read_text(errors="replace") for f in (hub.home / "logs").glob("*.log"))

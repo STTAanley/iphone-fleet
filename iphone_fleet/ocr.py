@@ -4,6 +4,7 @@ Open models small enough for a home graphics card aim badly at rows of a list, b
 ponytail: Windows only. Elsewhere read() finds nothing and the model has just the picture, as before.
 """
 
+import asyncio
 import io
 import logging
 
@@ -11,6 +12,7 @@ from PIL import Image
 
 log = logging.getLogger("ocr")
 _engine = None
+_one_at_a_time = asyncio.Lock()  # Windows refuses a second text while it reads the first
 
 
 def _start():
@@ -39,7 +41,8 @@ async def read(jpeg):
         writer = DataWriter()
         writer.write_bytes(img.tobytes("raw", "BGRA"))
         bitmap = SoftwareBitmap.create_copy_from_buffer(writer.detach_buffer(), BitmapPixelFormat.BGRA8, *img.size)
-        found = await engine.recognize_async(bitmap)
+        async with _one_at_a_time:
+            found = await engine.recognize_async(bitmap)
     except Exception as e:
         log.warning("text recognition failed: %r", e)
         return []

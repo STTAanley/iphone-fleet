@@ -173,6 +173,7 @@ class Run:
         self.unpaused.set()
         self.answer = None  # future the run is waiting on
         self.job = None
+        self.language = ""  # the owner's, in English, because small models answer a Polish task in English
         self.rules, self.logins = "", []  # the owner's standing rules, and the logins saved for this phone
 
     def view(self, steps=True):
@@ -246,6 +247,7 @@ async def execute(run, phone, limit):
     shot = await look(phone)
     log, mistakes, stuck = [], 0, 0
     hide = getattr(phone, "hide", str)  # takes typed passwords out of a text
+    typed = {}  # what was typed, and at which step
     duds = {}  # how often an action has left the screen exactly as it was
 
     while len(run.steps) < run.max_steps:
@@ -255,8 +257,7 @@ async def execute(run, phone, limit):
         system = SYSTEM % COORDS[coords].format(w=w, h=h)
         done = "\n".join(log[-HISTORY:]) or "nothing yet"
         across, down = (w, h) if coords == "pixel" else (1000, 1000)
-        seen = await ocr.read(shot[0])
-        on_screen = [(hide(t), x, y) for t, x, y in seen]
+        on_screen = [(hide(t), x, y) for t, x, y in await ocr.read(shot[0])]
         texts = "; ".join(f"{t} ({x * across:.0f}, {y * down:.0f})" for t, x, y in on_screen[:80])
         left = run.max_steps - len(run.steps)
         extra = f"The owner's rules for every task:\n{run.rules}\n\n" if run.rules.strip() else ""
@@ -266,7 +267,7 @@ async def execute(run, phone, limit):
         text = (
             f"Task: {run.task}\n\nThis phone is called: {run.device}\n\n{extra}Installed apps: {apps}\n\n"
             f"Done so far:\n{done}\n\nTexts on the screen now: {texts or 'unknown'}\n\n"
-            f"Steps left: {left}. {ASK}"
+            f"Steps left: {left}. {ASK}{run.language and f' Write thought, question and result in {run.language}.'}"
         )
         async with limit:
             # A model that goes round in circles would give the same answer to the same question for ever
@@ -329,6 +330,8 @@ async def execute(run, phone, limit):
                 step["outcome"] = "waited"
                 shot = await look(phone)
                 duds.clear()
+            elif name == "type" and again(action, typed, len(run.steps), on_screen):
+                step["outcome"] = "not done: you typed this just now and it is on the screen. Go on with the next step"
             elif duds.get(what, 0) >= 2:
                 step["outcome"] = "not done: this changed nothing twice already, so do something else"
             else:
@@ -342,9 +345,8 @@ async def execute(run, phone, limit):
                     before = shot[0]
                     step["outcome"], shot = await perform(phone, action, shot, on_screen)
                     step["outcome"] = hide(step["outcome"])
-                    if name == "login" and action.get("field") == "password" and step["outcome"].startswith("ok"):
-                        readable = await uncover(phone, {t for t, _, _ in seen}, shot)
-                        step["outcome"], shot = readable or (step["outcome"], shot)
+                    if name == "type" and step["outcome"] == "ok":
+                        typed[str(action.get("text")).strip().lower()] = len(run.steps)
                     if shot[0] != before:
                         duds.clear()
                     elif step["outcome"].startswith("ok"):
@@ -352,11 +354,17 @@ async def execute(run, phone, limit):
             log.append(f"{step['n']}. {thought if i == 0 else 'then'} -> {what}: {step['outcome']}")
             stuck = stuck + 1 if step["outcome"].startswith(("not done: this", "unknown")) else 0
             if stuck >= 5:  # a phone that fails every action, or a model that will not try anything else
-                raise RuntimeError(f"gave up after five times in a row: {step['outcome']}")
+                raise RuntimeError("gave up after five useless steps in a row. What was done before that stays done")
             if step["outcome"] != "ok":
                 break
     run.result = f"Stopped after {run.max_steps} steps without finishing"
     return False
+
+
+def again(action, typed, now, texts):
+    """Small models forget that they have typed, and a message would be sent twice."""
+    text = str(action.get("text")).strip().lower()
+    return len(text) > 3 and now - typed.get(text, -9) <= 4 and any(text in t.lower() for t, _, _ in texts)
 
 
 def guarded(run, action):
@@ -375,21 +383,27 @@ def shows(secret, texts):
     return any(difflib.SequenceMatcher(None, t, secret, False).find_longest_match().size >= enough for t in texts)
 
 
-async def uncover(phone, before, shot):
-    """If a password just typed can be read, its field was no password field: delete it before the AI looks."""
-    secret = getattr(phone, "secret", "")
+class PasswordShown(Exception):
+    """A saved password stands readable on the screen, so nobody may be shown it."""
 
-    async def readable(jpeg):
-        return bool(secret) and shows(secret, [t for t, _, _ in await ocr.read(jpeg) if t not in before])
 
-    if not await readable(shot[0]):
-        return None
+async def type_password(phone, secret):
+    """Type it, and if it can be read on the screen then, its field was no password field: delete it again."""
+
+    async def texts():
+        return {t for t, _, _ in await ocr.read((await look(phone))[0])}
+
+    before = await texts()
+    await phone.act({"action": "type", "text": secret, "secret": True})
+    await asyncio.sleep(0.7)  # iOS shows the last letter for a moment, even in a password field
+    if not shows(secret, await texts() - before):
+        return
     for _ in secret:
         await phone.act({"action": "key", "key": "backspace"})
-    shot = await look(phone)
-    if await readable(shot[0]):
-        raise RuntimeError("Stopped: a saved password can be read on the screen, and it could not be deleted")
-    return "failed: this field shows what is typed, so it is not for passwords. The password was deleted", shot
+    await asyncio.sleep(0.3)
+    if shows(secret, await texts() - before):
+        raise PasswordShown("Stopped: a saved password can be read on the screen, and it could not be deleted")
+    raise ValueError("this field shows what is typed, so it is not for passwords. The password was deleted again")
 
 
 async def screen_moved(run, phone, shot):
@@ -403,6 +417,8 @@ async def perform(phone, action, shot, texts=()):
             x, y = find_text(action.get("text"), texts)
             action = {"action": "tap", "x": x, "y": y}
         await phone.act(action)
+    except PasswordShown:
+        raise
     except ValueError as e:  # the action itself was wrong, so the model can correct it
         return f"failed: {e}", shot
     except Exception as e:  # not repeated: the phone may have done it before the connection dropped

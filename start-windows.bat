@@ -49,8 +49,12 @@ if not exist "%FLEET%" (
   if errorlevel 1 uv tool install "iphone-fleet @ %FLEET_SOURCE%"
   if errorlevel 1 goto failed
 )
+echo.
+echo Starting. The panel opens in your browser. Keep this window, you may minimise it.
+echo Uruchamiam. Panel otworzy sie w przegladarce. Nie zamykaj tego okna, mozesz je zminimalizowac.
 "%FLEET%" %*
-goto end
+if errorlevel 1 goto end
+exit /b
 
 :failed
 echo.

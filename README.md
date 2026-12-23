@@ -41,7 +41,7 @@ Gemini, any OpenAI-compatible service, and local models through Ollama or LM Stu
 5. Write what they should do, for example *Open the App Store and tell me the rating of Glovo*.
 
 No iPhone at hand? Open a command line where the file is and run `iPhone-Fleet.bat --demo 5` to practise with five drawn
-phones. They have Notes, Settings and Messages. Real phones are left alone then. For AI tasks you still need a model.
+phones. They have Notes, Settings, Messages and a Shop to try logins in. Real phones are left alone then. For AI tasks you still need a model.
 
 `iPhone-Fleet.bat update` gets the newest version. To stop, use *Settings > Close the program*. To remove it,
 run `uv tool uninstall iphone-fleet`.

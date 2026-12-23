@@ -42,7 +42,7 @@ ChatGPT, Claude, Gemini, każdą usługą zgodną z OpenAI oraz z modelami lokal
 5. Napisz, co mają zrobić, na przykład *Otwórz App Store i podaj ocenę aplikacji Glovo*.
 
 Nie masz iPhone'a pod ręką? Otwórz wiersz poleceń w folderze z plikiem i uruchom `iPhone-Fleet.bat --demo 5`, żeby poćwiczyć na
-pięciu narysowanych telefonach. Mają Notatki, Ustawienia i Wiadomości. Prawdziwych telefonów program wtedy nie rusza. Do
+pięciu narysowanych telefonach. Mają Notatki, Ustawienia, Wiadomości i sklep do przećwiczenia logowania. Prawdziwych telefonów program wtedy nie rusza. Do
 zadań AI nadal potrzebujesz modelu.
 
 `iPhone-Fleet.bat update` pobiera najnowszą wersję. Program zamkniesz przez *Ustawienia > Zamknij program*. Usuniesz go
