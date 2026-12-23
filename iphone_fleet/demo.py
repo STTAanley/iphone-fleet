@@ -163,5 +163,5 @@ class DemoPhone(Phone):
         if name == "home":
             self.app, self.focused = None, ""
 
-    async def launch(self, bundle_id):
+    async def launch(self, bundle_id, fresh=False):
         self._open(next(name for name, bundle in BUNDLES.items() if bundle == bundle_id))

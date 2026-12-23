@@ -20,7 +20,7 @@ import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 
-from . import agent, helper, llm, local
+from . import agent, helper, llm, local, ocr, ranking
 from .phones import enable_developer_mode
 from .vault import MARK, seal, unseal
 
@@ -207,6 +207,7 @@ class Hub:
         self.settings = SETTINGS | saved.get("settings", {})
         self.local = local.LocalModel()
         self.installing = asyncio.Lock()
+        self.ranking = None  # the last one, see ranking.py
         helper.sweep(HOME)
         self.apple_key = saved.get("apple_key")  # signs WebDriverAgent, see helper.py
 
@@ -449,6 +450,7 @@ def build_app(hub, port):
             "settings": hub.settings,
             "apple_key": hub.apple_key and {k: hub.apple_key[k] for k in ("key_id", "issuer_id")},
             "local": hub.local.view(),
+            "ranking": hub.ranking and hub.ranking.view(),
             "usb_error": hub.usb_error,
         }
 
@@ -640,6 +642,36 @@ def build_app(hub, port):
         hub.local.start(ready)
         return {"ok": True}
 
+    @app.post("/api/ranking")
+    async def start_ranking(request: Request):
+        """phrase, places as [[name, latitude, longitude]] and udids: who comes first in Apple Maps there?"""
+        body = await request.json()
+        phrase, places = str(body.get("phrase") or "").strip()[:100], body.get("places")
+        if not phrase or not isinstance(places, list) or not 0 < len(places) <= 500:
+            raise HTTPException(400, "a ranking needs a phrase and places")
+        try:
+            places = [(str(name)[:60], float(a), float(b)) for name, a, b in places]
+        except (TypeError, ValueError):
+            raise HTTPException(400, "a place is a name, a latitude and a longitude") from None
+        if not ocr.ready():
+            raise HTTPException(400, "Reading the screen only works on Windows")
+        phones = [hub.device(u) for u in dict.fromkeys(body.get("udids") or [])]
+        phones = [d for d in phones if d.state["status"] == "ready" and "only shows" not in d.state["detail"]]
+        if not phones:
+            raise HTTPException(400, "none of these phones can be touched")
+        if hub.ranking and hub.ranking.view()["busy"]:
+            raise HTTPException(409, "a ranking is under way")
+        hub.ranking = ranking.Ranking(phrase, places, HOME / "ranking")
+        hub.ranking.job = asyncio.create_task(hub.ranking.run(phones))
+        return hub.ranking.view()
+
+    @app.get("/api/ranking/table")
+    async def ranking_table():
+        if not hub.ranking:
+            raise HTTPException(404, "there is no ranking yet")
+        name = {"content-disposition": 'attachment; filename="ranking.csv"'}
+        return Response(hub.ranking.table(), media_type="text/csv", headers=name)
+
     @app.post("/api/quit")
     async def quit_program():
         hub.quit()
@@ -647,6 +679,8 @@ def build_app(hub, port):
 
     @app.post("/api/stop_all")
     async def stop_all():
+        if hub.ranking and hub.ranking.job:
+            hub.ranking.job.cancel()
         for run in hub.runs.values():
             if run.status not in agent.FINAL:
                 run.job.cancel()

@@ -20,8 +20,10 @@ class Phone:
         self.works, self.shade, self.acted = works, 0, []
 
     async def screen(self):
-        out = io.BytesIO()
-        Image.new("L", (64, 128), self.shade % 256).save(out, "JPEG")
+        out, self.looks = io.BytesIO(), getattr(self, "looks", 0) + 1
+        picture = Image.new("L", (64, 128), self.shade % 256)
+        picture.putpixel((self.looks % 64, 0), (self.shade + 40) % 256)  # as on a real phone, no two pictures are quite the same
+        picture.save(out, "JPEG")
         return out.getvalue(), (64, 128)
 
     async def act(self, action):
@@ -237,6 +239,8 @@ def test_tapping_by_text_and_opening_pages(monkeypatch):
     assert agent.find_text("Allow", dialog) == (0.5, 0.6)  # and never the opposite button
     with pytest.raises(ValueError, match="no text"):
         agent.find_text("OK", dialog)
+    entry = "muzeum narodowe\n250 km • al 3 maja 1, kraków"
+    assert agent.find_text(entry, [("Muzeum Narodowe", 0.3, 0.4), ("250 km • al 3 Maja 1", 0.3, 0.43)]) == (0.3, 0.4)
     with pytest.raises(ValueError, match="any of"):
         agent.find_text("Allow", [*dialog, ("Allow Once", 0.5, 0.8)])
 
@@ -330,3 +334,88 @@ def test_a_text_is_not_typed_twice_by_a_forgetful_model(monkeypatch):
     monkeypatch.setattr(agent.ocr, "read", read)
     run, ok, _ = go(monkeypatch, phone, [note, note, {"action": TAP}, note, DONE])
     assert ok and phone.acted == ["type", "tap"] and "typed this just now" in run.steps[1]["outcome"]
+
+
+def test_a_tap_on_the_name_below_an_icon_opens_the_app(monkeypatch):
+    names = ["App\u00a0Store", "Mapy", "Zegar", "Notatki", "Portfel", "Zdrowie"]
+    home = [(n.replace("\u00a0", " "), 0.2 + 0.1 * i, 0.5) for i, n in enumerate(names)]
+    opening = {"action": "open_app", "app": names[0]}
+    for tap in ({"action": "tap_text", "text": "app store"}, {"action": "tap", "x": 0.21, "y": 0.505}):
+        assert agent.on_home_screen(tap, home, names) == opening
+        assert agent.on_home_screen(tap, home[:3], names) == tap  # inside an app that mentions a few others
+    icon = {"action": "tap", "x": 0.2, "y": 0.45}
+    assert agent.on_home_screen(icon, home, names) == icon
+
+
+def test_a_model_that_repeats_itself_is_stopped(monkeypatch):
+    with pytest.raises(RuntimeError, match="useless"):  # though the screen changes a little every time
+        go(monkeypatch, phone := Phone(), [{"action": TAP}] * 30, max_steps=30)
+    assert len(phone.acted) == 3
+    with pytest.raises(RuntimeError, match="useless"):
+        go(monkeypatch, Phone(), [{"action": {"action": "tap_text", "text": "nowhere"}}] * 30, max_steps=30)
+    scrolls = [{"action": {"action": "scroll", "direction": "down"}}] * 8
+    _, ok, _ = go(monkeypatch, phone := Phone(works=("scroll",)), [*scrolls, DONE])
+    assert ok and len(phone.acted) == 8  # a long list may need that many
+
+
+def test_a_ranking_is_read_from_the_maps_app(monkeypatch, tmp_path):
+    from iphone_fleet import ranking
+
+    entry = lambda y, name, far, *more: [
+        (t, 0.25, y + d) for t, d in zip((name, far, *more), (0, 0.026, 0.048, 0.076), strict=False)
+    ]
+    first = entry(0.80, "Santa Maria", "100 m Rynek 29", "Zamknięte 12:00 - 00:00", "* 4,5 (1 064) (Tripadvisor)")
+    second = entry(0.93, "=Cyklop", "1,3 km Mikołajska 16")
+    pages = [[("20 znaleziono", 0.4, 0.7), *first, *second], entry(0.3, "=Cyklop", "1,3 km Mikołajska 16", "Do 23:00")]
+
+    class Mapped:
+        def __init__(self):
+            self.busy, self.acted, self.page = asyncio.Lock(), [], 0
+
+        async def act(self, action):
+            self.acted.append(action["action"])
+            if action["action"] == "set_location" and action["latitude"] > 90:
+                raise ValueError("no such place")
+            self.page = 0 if action["action"] == "open_url" else self.page + (action["action"] == "swipe")
+
+        async def screen(self, size):
+            return str(min(self.page, 1)).encode(), (1, 1)
+
+    async def read(picture):
+        return pages[int(picture)]
+
+    monkeypatch.setattr(ranking.ocr, "read", read)
+    phone = Mapped()
+    places = [("Rynek", 50.0, 19.0), ("Nowhere", 99.0, 19.0)]
+    search = ranking.Ranking("pizza & co", places, tmp_path, pause=0)
+    asyncio.run(search.run([phone]))
+    assert [(r["position"], r["name"], r["metres"]) for r in search.rows] == [
+        (1, "Santa Maria", 100),
+        (2, "=Cyklop", 1300),
+    ]
+    assert search.rows[0]["rating"] == "4.5" and search.rows[0]["reviews"] == "1064"
+    assert search.rows[1]["hours"] == "Do 23:00"  # cut off at first, whole after scrolling
+    assert search.done == 2 and search.errors == ["Nowhere: no such place"]
+    assert phone.acted[-2:] == ["reset_location", "button"]  # a phone never stays at the wrong place
+    table = (search.folder / "ranking.csv").read_text(encoding="utf-8-sig")
+    assert table.startswith("phrase;time;place;position") and "'=Cyklop" in table
+
+
+def test_a_text_looked_for_is_pointed_out_when_it_appears(monkeypatch):
+    phone, told = Phone(works=("scroll", "tap")), []
+
+    async def read(jpeg):
+        return [("Ogólne", 0.3, 0.5)] if "scroll" in phone.acted else [("Wi-Fi", 0.3, 0.5)]
+
+    monkeypatch.setattr(agent.ocr, "read", read)
+    find = {"action": {"action": "tap_text", "text": "Ogólne"}}
+    replies = iter([find, {"action": {"action": "scroll", "direction": "down"}}, find, DONE])
+
+    async def ask(provider, system, text, jpeg):
+        told.append("that you looked for is on the screen now" in text)
+        return json.dumps(next(replies)), 1, 1
+
+    monkeypatch.setattr(llm, "ask", ask)
+    run = agent.Run("udid", "phone", "task", PROVIDER, 9, "never")
+    assert asyncio.run(agent.execute(run, phone, asyncio.Semaphore(1)))
+    assert told == [False, False, True, False] and phone.acted == ["scroll", "tap"]

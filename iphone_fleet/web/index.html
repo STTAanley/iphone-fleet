@@ -170,6 +170,7 @@ dialog h1 { font-size: 24px; letter-spacing: -.02em }
 #settings > header { grid-column: 1 / 3 }
 #tabs { display: grid; gap: 2px; align-content: start; padding: 4px 0 20px 20px }
 .free { display: flex; align-items: center; gap: 22px; background: var(--veil); border-radius: 24px; padding: 18px 22px; margin-bottom: 26px } .free h3 { margin: 0 0 4px } .free progress { width: 100%; margin-top: 10px; accent-color: var(--ink) } .free .main { flex: none }
+a.button { background: var(--veil); color: var(--ink); border-radius: 99px; padding: 9px 16px; text-decoration: none; font-size: 14px }
 #tabs button { background: none; text-align: left; color: var(--soft); border-radius: 14px; padding: 9px 14px }
 #tabs button[aria-selected=true] { background: var(--veil); color: var(--ink); font-weight: 600 }
 .page { overflow: auto; padding: 4px 32px 32px; scrollbar-width: thin }
@@ -232,6 +233,7 @@ html[lang=pl] [data-l=en], html[lang=en] [data-l=pl] { display: none !important 
   <symbol id="apps" viewBox="0 0 20 20"><rect x="3" y="3" width="5.600" height="5.600" rx="1.700"/><rect x="11.400" y="3" width="5.600" height="5.600" rx="1.700"/><rect x="3" y="11.400" width="5.600" height="5.600" rx="1.700"/><rect x="11.400" y="11.400" width="5.600" height="5.600" rx="1.700"/></symbol>
   <symbol id="text" viewBox="0 0 20 20"><path d="M4 5.500V4h12v1.500M10 4v12M7.800 16h4.400"/></symbol>
   <symbol id="place" viewBox="0 0 20 20"><path d="M10 17.500s5.500-4.800 5.500-9a5.500 5.500 0 0 0-11 0c0 4.200 5.500 9 5.500 9Z"/><circle cx="10" cy="8.400" r="1.900"/></symbol>
+  <symbol id="rankic" viewBox="0 0 20 20"><path d="M3.500 17v-5h4v5m0 0V4h5v13m0 0V9h4v8"/></symbol>
   <symbol id="lock" viewBox="0 0 20 20"><rect x="4.500" y="9" width="11" height="8" rx="2.200"/><path d="M7 9V6.500a3 3 0 0 1 6 0V9"/></symbol>
   <symbol id="star" viewBox="0 0 20 20"><path d="M6 3h8a1 1 0 0 1 1 1v13l-5-3.500L5 17V4a1 1 0 0 1 1-1Z"/></symbol>
   <symbol id="up" viewBox="0 0 20 20"><path d="M10 16V4.500M5.200 9.200 10 4.400l4.800 4.800"/></symbol>
@@ -274,6 +276,7 @@ html[lang=pl] [data-l=en], html[lang=en] [data-l=pl] { display: none !important 
     <button data-tray="apps" aria-expanded="false"><svg class="i"><use href="#apps"/></svg><span data-t="apps"></span></button>
     <button data-tray="text" aria-expanded="false"><svg class="i"><use href="#text"/></svg><span data-t="text"></span></button>
     <button data-tray="place" aria-expanded="false"><svg class="i"><use href="#place"/></svg><span data-t="place"></span></button>
+    <button data-tray="rank" aria-expanded="false"><svg class="i"><use href="#rankic"/></svg><span data-t="rank"></span></button>
     <button data-tray="logins" aria-expanded="false"><svg class="i"><use href="#key"/></svg><span data-t="logins"></span></button>
     <button data-tray="ready" aria-expanded="false"><svg class="i"><use href="#star"/></svg><span data-t="ready"></span></button>
     <button id="lockall"><svg class="i"><use href="#lock"/></svg><span data-t="lock"></span></button>
@@ -454,7 +457,7 @@ const WORDS = {
   pl: {
     other: "EN", all: n => n === 1 ? "1 telefon" : `Wszystkie ${n}`, some: n => `${n} ${phonesPl(n)}`, say: "Powiedz, co mają zrobić", sayNone: "Najpierw dodaj model AI", run: "Uruchom", add: "Dodaj model", stopAll: "Zatrzymaj wszystko",
     f_all: phonesPl, f_working: n => n === 1 ? "pracuje" : "pracują", f_waiting: n => n === 1 ? "czeka na Ciebie" : "czekają na Ciebie", f_asleep: n => n === 1 ? "śpi" : "śpią", f_trouble: "wymaga uwagi",
-    activity: "Aktywność", models: "Modele AI", guide: "Instrukcja", close: "Zamknij", control: "Steruj", leave: "Zakończ", home: "Ekran główny", apps: "Aplikacja", text: "Tekst", place: "Miejsce", ready: "Zapisane", lock: "Zablokuj",
+    activity: "Aktywność", models: "Modele AI", guide: "Instrukcja", close: "Zamknij", control: "Steruj", leave: "Zakończ", home: "Ekran główny", apps: "Aplikacja", text: "Tekst", place: "Miejsce", rank: "Kto wyżej", rankHint: "Telefony stają kolejno w podanych miejscach, szukają w Mapach Apple i zapisują, kto jest pierwszy. Bez AI. Zaznaczone telefony dzielą się miejscami.", rankPhrase: "Czego szuka klient, np. pizzeria", rankPlaces: "Miejsca, każde w osobnej linii: miasto albo nazwa i współrzędne\nKraków\nKazimierz 50.0515, 19.9449", rankMine: "Nazwa Twojego lokalu, nieobowiązkowo", rankGo: "Sprawdź", rankBad: line => `Nie rozumiem miejsca: ${line}. Wpisz miasto albo nazwę i współrzędne.`, rankBusy: (a, b) => `Sprawdzone miejsca: ${a} z ${b}`, rankNone: "nic nie znaleziono", rankSave: "Pobierz arkusz", rankShots: f => `Zrzuty ekranu jako dowód: ${f}`, rankAt: n => n ? `miejsce ${n}` : "poza listą", ready: "Zapisane", lock: "Zablokuj",
     approval: "Kiedy pytać", apRisky: "Pyta o ryzyko", apEvery: "Pyta o każdy krok", apNever: "Nie pyta", hint: n => n === 1 ? "Klikaj i pisz jak na telefonie. Esc kończy." : `Każde kliknięcie i klawisz trafia na ${n} ${phonesPl(n)}. Esc kończy.`,
     asleep: "Śpi", loading: "Czekam na obraz", watch: "tylko podgląd", onlyWatch: "Te telefony mają na razie tylko podgląd. Dotyk włączysz w Ustawieniach, w zakładce Telefony.", skipped: n => `Pominięto, bo mają tylko podgląd: ${n}`, noneReady: "Żaden telefon nie jest gotowy.",
     findApp: "Szukaj aplikacji", typeHere: "Tekst do wpisania. Najpierw stuknij pole na telefonie. {Ania|Bartek} da każdemu telefonowi inny tekst.", typeOn: n => `Wpisz na: ${n} ${phonesPl(n)}`, typed: "Wysłano do aktywnego pola", site: a => `Otwórz stronę ${a}`, here: "Teraz", where: "Miasto albo współrzędne, np. 52.2297, 21.0122", set: "Ustaw", real: "Prawdziwa lokalizacja", badPlace: "Nie znam tego miasta. Wpisz współrzędne, na przykład 52.2297, 21.0122. Skopiujesz je z Map Google prawym przyciskiem myszy.", placed: "Lokalizacja ustawiona", placedBack: "Wróciła prawdziwa lokalizacja",
@@ -475,7 +478,7 @@ const WORDS = {
     freeModel: "Darmowy model na tym komputerze", freeText: "Otwarty i bez odmów. Nic nie kosztuje, a zrzuty ekranu nie opuszczają komputera. Pobiera się raz, 3,3 GB, i potrzebuje karty graficznej z co najmniej 6 GB pamięci. Jeśli nie masz Ollamy, program ją zainstaluje.", freeGo: "Włącz jednym kliknięciem", l_start: "Uruchamiam Ollamę", l_install: "Instaluję Ollamę, to potrwa kilka minut", l_download: n => `Pobieram model: ${n}%`, l_ready: "Model jest gotowy. Zamknij ustawienia i wpisz krótkie, konkretne zadanie. Ten model rzadko ostrzega przed ryzykiem, więc na początek ustaw przy pasku „Pyta o każdy krok”.",
     older: "Dotyk na iOS 15 i 16", olderHint: "Te telefony potrzebują małej aplikacji pomocniczej, WebDriverAgent. Apple uruchamia ją tylko z podpisem płatnego konta Apple Developer (99 USD rocznie, do 100 iPhone'ów). Uwaga: z prawdziwym kontem nikt jeszcze tego nie sprawdził, zacznij od jednego telefonu. Podaj klucz raz, a program sam zarejestruje, podpisze i zainstaluje ją na każdym podłączonym telefonie. Na nowszych telefonach da płynniejszy obraz, instalujesz ją tam przyciskiem powyżej.",
     kSteps: ["Załóż płatne konto na developer.apple.com/programs. Apple może sprawdzać dane przez kilka dni.", "Zaloguj się na appstoreconnect.apple.com i otwórz Użytkownicy i dostęp > Integracje.", "Utwórz klucz zespołu z rolą Administrator i pobierz plik .p8. Apple pozwala pobrać go tylko raz.", "Przepisz stamtąd Issuer ID oraz Key ID i wskaż pobrany plik."],
-    keyFile: "Plik klucza (.p8)", saveCheck: "Sprawdź i zapisz", kAsking: "Pytam Apple", kOk: n => `Klucz działa. iPhone'y zarejestrowane na koncie: ${n}. Aplikacja zainstaluje się sama.`, kSaved: "Klucz jest zapisany. Plik wskaż tylko, jeśli go zmieniasz.", kAsk: "Usunąć klucz? Zainstalowane aplikacje dalej działają.", install: "Zainstaluj", again: "Spróbuj ponownie", smooth: "Płynniejszy obraz", needKey: "Najpierw podaj klucz Apple poniżej.",
+    keyFile: "Plik klucza (.p8)", saveCheck: "Sprawdź i zapisz", kAsking: "Pytam Apple", kOk: n => `Klucz działa. iPhone'y zarejestrowane na koncie: ${n}. Aplikacja zainstaluje się sama.`, kSaved: "Klucz jest zapisany. Plik wskaż tylko, jeśli go zmieniasz.", kAsk: "Usunąć klucz? Zainstalowane aplikacje dalej działają.", install: "Zainstaluj", tryAgain: "Spróbuj ponownie", smooth: "Płynniejszy obraz", needKey: "Najpierw podaj klucz Apple poniżej.",
     autoDev: "Włączaj tryb dewelopera automatycznie", autoDevHint: "Dotyczy każdego podłączonego telefonu bez kodu blokady. Telefon uruchomi się przy tym ponownie i będzie słabiej chroniony.", prepare: "Przygotuj telefony do pracy", prepareHint: "AI ustawi autoblokadę na Nigdy, żeby telefony nie zasypiały, i czarną tapetę. Kolorowa tapeta spowalnia obraz prawie trzykrotnie, bo telefon długo pakuje każdy zrzut. Dotychczasowa tapeta zostaje w telefonie.",
     prepareTask: "Otwórz Ustawienia > Ekran i jasność > Autoblokada i wybierz Nigdy. Jeśli tej opcji nie ma, wybierz najdłuższy czas. Potem Ustawienia > Tapeta > Dodaj nową tapetę > Kolor (w górnym rzędzie, przewiń go w lewo) > czarny > Dodaj > Ustaw jako parę tapet. Zgadzam się na obie zmiany, nie pytaj o nie. Niczego nie usuwaj i niczego innego nie zmieniaj. Na koniec wróć na ekran główny.",
     rulesHint: "Dołączane do każdego zadania na każdym telefonie.", rulesExample: "Np. Nie klikaj reklam. Gdy aplikacja prosi o ocenę, wybierz Nie teraz.", retry: n => `Ponów nieudane (${n})`, perPhone: "Różne dane na telefonach: {Ania|Bartek|Celina} rozdziela po kolei, {telefon} wstawia nazwę.",
@@ -484,7 +487,7 @@ const WORDS = {
   en: {
     other: "PL", all: n => n === 1 ? "1 phone" : `All ${n}`, some: n => `${n} ${n === 1 ? "phone" : "phones"}`, say: "Say what they should do", sayNone: "Add an AI model first", run: "Run", add: "Add a model", stopAll: "Stop everything",
     f_all: n => n === 1 ? "phone" : "phones", f_working: "working", f_waiting: "waiting for you", f_asleep: "asleep", f_trouble: n => n === 1 ? "needs attention" : "need attention",
-    activity: "Activity", models: "AI models", guide: "Guide", close: "Close", control: "Control", leave: "Finish", home: "Home screen", apps: "App", text: "Text", place: "Place", ready: "Saved", lock: "Lock",
+    activity: "Activity", models: "AI models", guide: "Guide", close: "Close", control: "Control", leave: "Finish", home: "Home screen", apps: "App", text: "Text", place: "Place", rank: "Who is first", rankHint: "The phones go to the places you name, search in Apple Maps and note who comes first. Without AI. The selected phones share the places.", rankPhrase: "What a customer looks for, e.g. pizzeria", rankPlaces: "Places, one per line: a city, or a name and coordinates\nBerlin\nMitte 52.5200, 13.4050", rankMine: "The name of your own place, optional", rankGo: "Check", rankBad: line => `I do not understand this place: ${line}. Write a city, or a name and coordinates.`, rankBusy: (a, b) => `Places checked: ${a} of ${b}`, rankNone: "nothing found", rankSave: "Download the table", rankShots: f => `Screenshots as proof: ${f}`, rankAt: n => n ? `position ${n}` : "not listed", ready: "Saved", lock: "Lock",
     approval: "When to ask", apRisky: "Asks about risk", apEvery: "Asks every step", apNever: "Never asks", hint: n => n === 1 ? "Click and type as if on the phone. Esc to finish." : `Every click and key goes to ${n} phones. Esc to finish.`,
     asleep: "Asleep", loading: "Waiting for the picture", watch: "watch only", onlyWatch: "These phones can only be watched. You can turn on touch in Settings, under Phones.", skipped: n => `Skipped, because they can only be watched: ${n}`, noneReady: "No phone is ready.",
     findApp: "Find an app", typeHere: "Text to type. Tap a field on the phone first. {Ann|Ben} gives each phone a different text.", typeOn: n => `Type on ${n} ${n === 1 ? "phone" : "phones"}`, typed: "Sent to the active field", site: a => `Open ${a}`, here: "Now", where: "A city or coordinates, e.g. 52.2297, 21.0122", set: "Set", real: "Real location", badPlace: "I do not know this city. Enter coordinates, for example 52.2297, 21.0122. A right click in Google Maps copies them.", placed: "Location set", placedBack: "Back to the real location",
@@ -505,7 +508,7 @@ const WORDS = {
     freeModel: "Free model on this computer", freeText: "Open and without refusals. It costs nothing, and screenshots never leave this computer. It downloads once, 3.3 GB, and needs a graphics card with at least 6 GB of memory. If you do not have Ollama, the program installs it.", freeGo: "Turn on with one click", l_start: "Starting Ollama", l_install: "Installing Ollama, this takes a few minutes", l_download: n => `Downloading the model: ${n}%`, l_ready: "The model is ready. Close the settings and write a short, clear task. This model seldom warns about risks, so choose “Asks every step” beside the task bar at first.",
     older: "Touch on iOS 15 and 16", olderHint: "These phones need a small helper app, WebDriverAgent. Apple only runs it when a paid Apple Developer account signed it (99 USD a year, up to 100 iPhones). Note: nobody has tried this with a real account yet, so begin with one phone. Enter the key once, and the program registers, signs and installs it on every connected phone by itself. On newer phones it makes the picture smoother; there you install it with the button above.",
     kSteps: ["Join the paid program at developer.apple.com/programs. Apple may take a few days to check your details.", "Sign in at appstoreconnect.apple.com and open Users and Access > Integrations.", "Create a team key with the Admin role and download its .p8 file. Apple lets you download it only once.", "Copy the Issuer ID and the Key ID from there, and choose the downloaded file."],
-    keyFile: "Key file (.p8)", saveCheck: "Check and save", kAsking: "Asking Apple", kOk: n => `The key works. iPhones registered in the account: ${n}. The app will install itself.`, kSaved: "The key is saved. Choose a file only to change it.", kAsk: "Remove the key? Apps already installed keep working.", install: "Install", again: "Try again", smooth: "Smoother picture", needKey: "Enter the Apple key below first.",
+    keyFile: "Key file (.p8)", saveCheck: "Check and save", kAsking: "Asking Apple", kOk: n => `The key works. iPhones registered in the account: ${n}. The app will install itself.`, kSaved: "The key is saved. Choose a file only to change it.", kAsk: "Remove the key? Apps already installed keep working.", install: "Install", tryAgain: "Try again", smooth: "Smoother picture", needKey: "Enter the Apple key below first.",
     autoDev: "Turn on Developer Mode automatically", autoDevHint: "On every connected phone without a passcode. The phone restarts and is less protected afterwards.", prepare: "Prepare the phones for work", prepareHint: "The AI sets Auto-Lock to Never, so the phones do not fall asleep, and a black wallpaper. A colourful one makes the picture almost three times slower, because the phone takes long to pack each screenshot. The old wallpaper stays on the phone.",
     prepareTask: "Open Settings > Display & Brightness > Auto-Lock and choose Never. If there is no such option, choose the longest time. Then Settings > Wallpaper > Add New Wallpaper > Color (in the top row, scroll it to the left) > black > Add > Set as Wallpaper Pair. I agree to both changes, do not ask about them. Delete nothing and change nothing else. At the end go back to the home screen.",
     rulesHint: "Added to every task on every phone.", rulesExample: "E.g. Do not tap ads. When an app asks for a rating, choose Not now.", retry: n => `Retry failed (${n})`, perPhone: "Different data per phone: {Ann|Ben|Cleo} is dealt out in order, {phone} is the phone's name.",
@@ -522,6 +525,7 @@ const DETAILS_PL = [
   [/^iOS (\S+) only shows.*/, "iOS $1: tylko podgląd, otwieranie aplikacji i lokalizacja. Dotyk i pisanie wymagają WebDriverAgent"],
   [/^The phone has a passcode.*/, "Telefon ma kod blokady, więc tryb dewelopera można włączyć tylko w jego Ustawieniach"],
   [/^Stopped by the owner/, "Zatrzymane przez Ciebie"], [/^Stopped after (\d+) steps.*/, "Przerwane po $1 krokach, bez końca zadania"],
+  [/^not done: this changed nothing.*/, "pominięte: dwa razy nic to nie zmieniło"], [/^not done: you keep.*/, "pominięte: ciągłe powtarzanie tego samego"], [/^not done: you typed.*/, "pominięte: ten tekst już jest na ekranie"], [/^the owner refused.*/, "odmówiono"], [/^(waited|finished)$/, ""], [/^the owner answered: /, "odpowiedź: "], [/^(.*) could be any of .*/, "kilka napisów pasuje do $1"],
   [/^no text field is active.*/, "żadne pole tekstowe nie jest aktywne, najpierw je stuknij"], [/^this field shows what is typed.*/, "to pole pokazuje wpisany tekst, więc nie jest na hasło. Hasło zostało od razu usunięte"],
   [/^Stopped: a saved password can be read.*/, "Zatrzymane: zapisane hasło widać na ekranie i nie udało się go usunąć. Usuń je ręcznie"],
   [/^gave up after five useless.*/, "Przerwane, bo model kręcił się w kółko. To, co zrobił wcześniej, zostaje, więc sprawdź telefon, zanim powtórzysz"],
@@ -837,12 +841,14 @@ function take(list) {
   hands = list.filter(u => isReady(phone(u)));
   if (!hands.length) { hands = null; return toast(T.noneReady); }
   lead = hands.find(u => !watchOnly(phone(u))) || hands[0];
+  if (hands.every(u => watchOnly(phone(u)))) { hands = lead = null; return toast(T.onlyWatch); }
   if (tray) openTray(null);
-  if (hands.every(u => watchOnly(phone(u)))) toast(T.onlyWatch);
+  const asleep = hands.filter(u => dark[u]);
+  if (asleep.length) together({ action: "button", button: "home" }, asleep);
   document.activeElement?.blur();
   draw();
 }
-function leave() { if (held) finger("up", held); hands = lead = null; for (const el of cards.values()) show(el, [0, 0], ""); draw(); }
+function leave() { if (held) finger("up", held); if (hands && hands.length < state.devices.length) { picked.clear(); hands.forEach(u => picked.add(u)); } hands = lead = null; for (const el of cards.values()) show(el, [0, 0], ""); draw(); }
 async function together(action, to = targets()) {
   const anywhere = ["open_app", "set_location", "reset_location"].includes(action.action) || action.button === "home";
   const able = to.filter(u => anywhere || !watchOnly(phone(u)));
@@ -934,7 +940,7 @@ function drawTop() {
     b.dataset.k = k;
     return b;
   }));
-  $("stopall").hidden = state.runs.every(r => FINAL.includes(r.status));
+  $("stopall").hidden = state.runs.every(r => FINAL.includes(r.status)) && !state.ranking?.busy;
   const empty = state.usb_error && !state.devices.length ? "noUsb" : state.devices.length ? "" : "noPhones";
   $("none").hidden = !empty;
   paint($("none"), empty, () => empty ? [h("i"), h("h2", {}, T[empty]), h("p", {}, T[empty + "Text"])] : []);
@@ -1049,6 +1055,23 @@ const TRAYS = {
     return [now.size ? h("p", { className: "soft small", style: "padding-left:14px" }, `${T.here}: ` + [...now].map(([where, list]) => `${where} (${list.map(title).join(", ")})`).join(" · ")) : null, h("div", { className: "row" }, T.cities.map(([name, a, b]) => h("button", { type: "button", onclick: () => at(a, b) }, name))),
       h("form", { className: "row", onsubmit: e => { e.preventDefault(); const m = own.value.trim().match(/^(-?\d+(?:\.\d+)?)[,;\s]+(-?\d+(?:\.\d+)?)$/); const town = PLACES[plain(own.value)]; m ? at(+m[1], +m[2]) : town ? at(...town) : toast(T.badPlace); } }, h("div", { className: "grow" }, own), h("button", { className: "main" }, T.set), h("button", { type: "button", onclick: () => go({ action: "reset_location" }) }, T.real))];
   },
+  rank() {
+    const was = load("rank", {}), field = (tag, key, more) => h(tag, { placeholder: T["rank" + key], ariaLabel: T["rank" + key], value: was[key] || "", autocomplete: "off", ...more });
+    const phrase = field("input", "Phrase", { required: true, autofocus: true }), places = field("textarea", "Places", { rows: 3, required: true }), mine = field("input", "Mine");
+    const go = () => {
+      const list = [];
+      for (const line of places.value.split("\n").map(l => l.trim()).filter(Boolean)) {
+        const m = line.match(/^(.*?)[\s,:]*(-?\d+\.\d+)[,;\s]+(-?\d+(?:\.\d+)?)$/), town = PLACES[plain(line)];
+        if (!m && !town) return toast(T.rankBad(line));
+        list.push(m ? [m[1] || `${m[2]}, ${m[3]}`, +m[2], +m[3]] : [line, ...town]);
+      }
+      save("rank", { Phrase: phrase.value, Places: places.value, Mine: mine.value });
+      attempt(async () => { await api("POST", "/ranking", { phrase: phrase.value, places: list, udids: targets() }); await refresh(); });
+    };
+    const out = h("div", { id: "ranked" });
+    queueMicrotask(() => { out.painted = null; drawRanking(); });
+    return [h("p", { className: "soft small", style: "padding:0 14px" }, T.rankHint), h("form", { style: "display:grid;gap:8px", onsubmit: e => { e.preventDefault(); go(); } }, phrase, places, h("div", { className: "row" }, h("div", { className: "grow" }, mine), h("button", { className: "main" }, T.rankGo))), out];
+  },
   logins() {
     const to = targets(), names = [...new Set(state.logins.filter(l => !l.phones.length || l.phones.some(u => to.includes(u))).map(l => l.name))], add = h("button", { type: "button", onclick: () => { openSettings("logins"); editLogin(null, [...picked]); } }, T.addLogin);
     const put = (login, field) => { const on = to.filter(u => state.logins.some(l => l.name === login && (!l.phones.length || l.phones.includes(u)))); together({ action: "login", login, field }, on).then(ok => ok && toast(T.typed)); };
@@ -1061,6 +1084,19 @@ const TRAYS = {
       h("p", { className: "soft small", style: "padding:0 16px" }, T.perPhone), h("div", {}, h("button", { type: "button", className: "quiet", onclick: () => { const text = $("task").value.trim(); if (!text) return toast(T.writeFirst); keep([text, ...mine.filter(t => t !== text)]); toast(T.kept); } }, T.keep))];
   },
 };
+
+function drawRanking() {
+  const out = $("ranked"), k = state.ranking;
+  if (!out || !k) return;
+  const mine = plain(load("rank", {}).Mine || "");
+  paint(out, [k.done, k.busy, k.rows.length, mine], () => {
+    const places = Map.groupBy(k.rows, r => r.place);
+    return [h("p", { className: "small", style: "padding:10px 14px 0" }, `${k.phrase}, ${k.started}. ${T.rankBusy(k.done, k.total)}`), k.busy ? h("progress", { max: k.total, value: k.done, style: "width:100%" }) : null,
+      h("div", { className: "list" }, [...places].map(([place, rows]) => { rows.sort((a, b) => a.position - b.position); const at = mine && rows.find(r => plain(r.name).includes(mine))?.position; return h("div", { style: "display:block;padding:8px 14px" }, h("b", {}, place, mine ? `: ${T.rankAt(at)}` : ""), h("p", { className: "small soft" }, rows.slice(0, 5).map(r => `${r.position}. ${r.name}${r.rating ? ` (${r.rating})` : ""}`).join("  ·  "))); }),
+        k.errors.map(e => h("div", { className: "small bad", style: "padding:8px 14px" }, inWords(e)))),
+      k.busy ? null : h("div", { className: "row", style: "padding:0 14px" }, h("a", { href: "/api/ranking/table", download: "ranking.csv", className: "button" }, T.rankSave)), k.busy ? null : h("p", { className: "small soft", style: "padding:0 14px;overflow-wrap:anywhere" }, T.rankShots(k.folder))].filter(Boolean);
+  });
+}
 
 // ---- A task for all of them. {a|b|c} gives each phone its own part, {telefon} or {phone} its name.
 const inOrder = udids => state.devices.map(d => d.udid).filter(u => udids.includes(u));  // the same phone gets the same part again
@@ -1103,21 +1139,21 @@ function batch(runs) {
   const each = command => attempt(async () => { await Promise.all(going.filter(r => command === "stop" || r.status !== "queued").map(r => api("POST", `/runs/${r.id}/${command}`))); refresh(); });
   return h("section", { className: "batch" }, h("div", {}, h("p", { className: "soft small" }, `${new Date(runs[0].created * 1000).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" })} · ${T.doneOf(runs.filter(r => r.status === "done").length, runs.length, runs.filter(r => r.status === "failed").length)}`), h("h2", {}, runs[0].template)),
     h("div", { className: "row" }, going.length ? [h("button", { onclick: () => each(pausing ? "resume" : "pause") }, pausing ? T.resume : T.pause), h("button", { className: "bad", onclick: () => each("stop") }, T.stop)]
-      : [bad.length ? h("button", { onclick: () => attempt(async () => { await start(bad.map(r => r.udid), runs[0].template, Object.fromEntries(bad.map(r => [r.udid, r.task]))); refresh(); }) }, T.retry(bad.length)) : null, h("button", { onclick: () => { hands = null; picked.clear(); runs.forEach(r => phone(r.udid) && picked.add(r.udid)); $("task").value = runs[0].template; $("task").focus(); draw(); } }, T.again), h("button", { onclick: () => navigator.clipboard.writeText(runs.map(r => [titleOf(r), T["s_" + r.status], inWords(r.result)].map(v => v.replace(/\s+/g, " ")).join("\t")).join("\n")).then(() => toast(T.copied)) }, T.copy)]),
+      : [bad.length ? h("button", { onclick: () => attempt(async () => { await start(bad.map(r => r.udid), runs[0].template, Object.fromEntries(bad.map(r => [r.udid, r.task]))); refresh(); }) }, T.retry(bad.length)) : null, h("button", { onclick: () => attempt(async () => { const there = runs.filter(r => phone(r.udid)); if (!there.length) return toast(T.noneReady); await start(there.map(r => r.udid), runs[0].template, Object.fromEntries(there.map(r => [r.udid, r.task]))); refresh(); }) }, T.again), h("button", { onclick: () => navigator.clipboard.writeText(runs.map(r => [titleOf(r), T["s_" + r.status], inWords(r.result)].map(v => v.replace(/\s+/g, " ")).join("\t")).join("\n")).then(() => toast(T.copied)) }, T.copy)]),
     runs.map(r => {
       const s = h("em", {}, T["s_" + r.status]), el = h("details", { className: "res", open: opened.has(r.id) }, h("summary", {}, h("span", { className: "name" }, titleOf(r), s), h("span", { className: "small" }, inWords(r.result) || r.last?.thought || "")));
       s.dataset.s = r.status;
-      if (opened.has(r.id) && full[r.id]?.steps) el.append(h("ol", { className: "steps" }, full[r.id].steps.toReversed().map(step), h("li", {}, h("span"), h("small", {}, T.tokens(r.tokens_in + r.tokens_out)))));
+      if (opened.has(r.id) && full[r.id]?.steps) el.append(h("ol", { className: "steps" }, full[r.id].steps.toReversed().map(step), h("li", {}, h("span"), h("small", {}, `${T.tokens(r.tokens_in + r.tokens_out)}${r.finished ? ` · ${Math.round(r.finished - r.created)} s` : ""}`))));
       el.ontoggle = () => { if (el.open === opened.has(r.id)) return; el.open ? opened.add(r.id) : opened.delete(r.id); drawSide(); };
       return el;
     }));
 }
 const did = a => { const w = a && T["a_" + a.action]; return typeof w === "function" ? w(a) : w || a?.action; };
 function step(s) {
-  return h("li", {}, h("span", {}, String(s.n)), h("div", {}, s.thought || "", s.action ? h("small", {}, [did(s.action), /did not change/.test(s.outcome) ? T.unchanged : /^(ok|finished)$/.test(s.outcome || "ok") ? "" : s.outcome].filter(Boolean).join(", ")) : null));
+  return h("li", {}, h("span", {}, String(s.n)), h("div", {}, s.thought || "", s.action ? h("small", {}, [did(s.action), /did not change/.test(s.outcome) ? T.unchanged : /^(ok|finished)$/.test(s.outcome || "ok") ? "" : inWords(s.outcome.replace(/^failed: /, ""))].filter(Boolean).join(", ")) : null));
 }
 
-function draw() { drawWall(); drawTop(); drawIsland(); drawSide(); drawLocal(); }
+function draw() { drawWall(); drawTop(); drawIsland(); drawSide(); drawLocal(); drawRanking(); }
 async function refresh() {
   try { state = await api("GET", "/state"); if (hands && !(hands = hands.filter(u => isReady(phone(u)))).length) hands = null; draw(); }
   catch (e) { console.error(e); $("filters").painted = null; $("filters").textContent = e.message; }
@@ -1129,7 +1165,7 @@ for (const d of all("dialog")) d.onclick = e => { if (e.target === d) d.close();
 // What can be done about WebDriverAgent on this phone: installed by itself where touch needs it, on demand elsewhere
 const helperOf = d => d.helper !== "missing" && d.helper !== "broken" ? null : [
   d.helper_error ? h("div", { className: "small bad" }, inWords(d.helper_error)) : null,
-  h("button", { type: "button", className: "quiet small", onclick: () => state.apple_key ? attempt(async () => { await api("POST", `/devices/${d.udid}/helper`); await refresh(); openSettings("phones"); }) : toast(T.needKey) }, d.helper_error || d.helper === "broken" ? T.again : watchOnly(d) ? T.install : T.smooth)];
+  h("button", { type: "button", className: "quiet small", onclick: () => state.apple_key ? attempt(async () => { await api("POST", `/devices/${d.udid}/helper`); await refresh(); openSettings("phones"); }) : toast(T.needKey) }, d.helper_error || d.helper === "broken" ? T.tryAgain : watchOnly(d) ? T.install : T.smooth)];
 const table = () => state.devices.length ? h("table", {}, h("tr", {}, T.c.map(t => h("th", { scope: "col" }, t))), state.devices.map(d => h("tr", {}, h("td", {}, title(d), h("div", { className: "soft small" }, d.ios && d.ios !== "demo" ? "iOS " + d.ios : "")),
   isReady(d) ? [true, true, !watchOnly(d)].map((ok, i) => h("td", {}, ok ? T.yes : T.no, i === 2 ? helperOf(d) : null)) : h("td", { colSpan: 3 }, inWords(d.detail) || T.notYet)))) : h("p", { className: "soft" }, T.noPhonesText);
 $("openguide").onclick = () => { $("can").replaceChildren(table()); $("guide").showModal(); };

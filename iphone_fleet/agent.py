@@ -67,7 +67,8 @@ gets English, a Polish one Polish); the owner reads them.
 
 ASK = (  # last in every request, because small models mostly follow the end
     "First compare the screen with the task. If the screen already shows what the task asks for, the task is finished: "
-    'reply with "done" and write the answer itself in "result". Otherwise give the next step.'
+    'reply with "done" and write the answer itself in "result", for example the address or the number, not that you '
+    "found it. Otherwise give the next step."
 )
 COORDS = {
     "pixel": "Coordinates are pixels in the screenshot, which is {w} wide and {h} high, from the top left corner.",
@@ -138,7 +139,7 @@ def parse_reply(answer, coords, size):
 
 def find_text(wanted, texts):
     """The middle of the text on the screen that is meant. Raises rather than guess between two buttons."""
-    wanted = str(wanted).strip().lower()
+    wanted, *more = str(wanted).strip().lower().splitlines() or [""]  # models join the lines of one entry
     known = {t.lower(): (x, y) for t, x, y in reversed(texts)}  # of several equal ones the first
     word = re.compile(rf"(?<!\w){re.escape(wanted)}(?!\w)")
     starts = [t for t in known if wanted and word.match(t)]
@@ -149,7 +150,22 @@ def find_text(wanted, texts):
             raise ValueError(f"{wanted!r} could be any of {found[:5]}: give the whole text, or tap by x and y")
         if found:
             return known[found[0]]
+    if more:
+        return find_text("\n".join(more), texts)
     raise ValueError(f"there is no text {wanted!r} on the screen, scroll or tap by x and y")
+
+
+def on_home_screen(action, texts, apps):
+    """A name below an icon does nothing when tapped, so a tap on it becomes the opening of that app."""
+    names = {" ".join(name.lower().split()): name for name in apps}
+    shown = [(names[t.lower()], x, y) for t, x, y in texts if t.lower() in names]
+    if len(shown) < 5:  # not the home screen
+        return action
+    for name, x, y in shown:
+        by_name = action["action"] == "tap_text" and str(action.get("text")).lower().split() == name.lower().split()
+        if by_name or (action["action"] == "tap" and abs(action["x"] - x) < 0.1 and abs(action["y"] - y) < 0.012):
+            return {"action": "open_app", "app": name}
+    return action
 
 
 def same_screen(a, b):
@@ -242,12 +258,16 @@ def describe(action, coords="norm1000", size=None):
 
 async def execute(run, phone, limit):
     """phone needs: await screen() -> (jpeg, (w, h)), await act(action), await apps() -> {name: id}."""
-    apps = ", ".join(sorted(await phone.apps(), key=str.lower)) or "unknown"
+    installed = await phone.apps()
+    apps = ", ".join(sorted(installed, key=str.lower)) or "unknown"
     coords = run.provider.get("coords", "norm1000")
     shot = await look(phone)
     log, mistakes, stuck = [], 0, 0
     hide = getattr(phone, "hide", str)  # takes typed passwords out of a text
     typed = {}  # what was typed, and at which step
+    opened = set()  # the apps opened so far
+    missed = ""  # a text that was looked for in vain
+    row = [None, 0]  # the last action, and how often it came in a row
     duds = {}  # how often an action has left the screen exactly as it was
 
     while len(run.steps) < run.max_steps:
@@ -258,6 +278,9 @@ async def execute(run, phone, limit):
         done = "\n".join(log[-HISTORY:]) or "nothing yet"
         across, down = (w, h) if coords == "pixel" else (1000, 1000)
         on_screen = [(hide(t), x, y) for t, x, y in await ocr.read(shot[0])]
+        hint = ""
+        if missed and any(missed == t.lower() or t.lower().startswith(missed) for t, _, _ in on_screen):
+            hint, missed = f'The text "{missed}" that you looked for is on the screen now: use tap_text. ', ""
         texts = "; ".join(f"{t} ({x * across:.0f}, {y * down:.0f})" for t, x, y in on_screen[:80])
         left = run.max_steps - len(run.steps)
         extra = f"The owner's rules for every task:\n{run.rules}\n\n" if run.rules.strip() else ""
@@ -267,7 +290,7 @@ async def execute(run, phone, limit):
         text = (
             f"Task: {run.task}\n\nThis phone is called: {run.device}\n\n{extra}Installed apps: {apps}\n\n"
             f"Done so far:\n{done}\n\nTexts on the screen now: {texts or 'unknown'}\n\n"
-            f"Steps left: {left}. {ASK}{run.language and f' Write thought, question and result in {run.language}.'}"
+            f"Steps left: {left}. {hint}{ASK}{run.language and f' Write thought, question and result in {run.language}.'}"
         )
         async with limit:
             # A model that goes round in circles would give the same answer to the same question for ever
@@ -310,7 +333,9 @@ async def execute(run, phone, limit):
             step = {"n": len(run.steps) + 1, "time": time.time(), "thought": thought, "action": action, "outcome": ""}
             step["risky"] = risky
             run.steps.append(step)
+            action = step["action"] = on_home_screen(action, on_screen, installed)
             name, what = action["action"], describe(action, coords, shot[1])
+            row = [what, row[1] + 1 if row[0] == what else 1]
 
             if name == "done":
                 run.result = str(action.get("result", ""))
@@ -332,6 +357,8 @@ async def execute(run, phone, limit):
                 duds.clear()
             elif name == "type" and again(action, typed, len(run.steps), on_screen):
                 step["outcome"] = "not done: you typed this just now and it is on the screen. Go on with the next step"
+            elif row[1] > (8 if name in ("scroll", "swipe", "key") else 3):
+                step["outcome"] = "not done: you keep doing the same. Look at the screen anew and do something else"
             elif duds.get(what, 0) >= 2:
                 step["outcome"] = "not done: this changed nothing twice already, so do something else"
             else:
@@ -342,17 +369,22 @@ async def execute(run, phone, limit):
                     step["outcome"] = "not done: the screen changed while waiting for the owner"
                     shot = await look(phone)
                 else:
-                    before = shot[0]
+                    if name == "open_app" and str(action.get("app")).lower() not in opened:
+                        opened.add(str(action.get("app")).lower())
+                        action = action | {"fresh": True}  # not in the middle of what somebody did there before
                     step["outcome"], shot = await perform(phone, action, shot, on_screen)
                     step["outcome"] = hide(step["outcome"])
+                    if name == "tap_text" and "there is no text" in step["outcome"]:
+                        missed = str(action.get("text")).strip().lower()
                     if name == "type" and step["outcome"] == "ok":
                         typed[str(action.get("text")).strip().lower()] = len(run.steps)
-                    if shot[0] != before:
+                    if step["outcome"] == "ok":
                         duds.clear()
                     elif step["outcome"].startswith("ok"):
                         duds[what] = duds.get(what, 0) + 1
             log.append(f"{step['n']}. {thought if i == 0 else 'then'} -> {what}: {step['outcome']}")
-            stuck = stuck + 1 if step["outcome"].startswith(("not done: this", "unknown")) else 0
+            useless = step["outcome"].startswith(("not done: this", "not done: you", "unknown", "failed"))
+            stuck = stuck + 1 if useless else 0
             if stuck >= 5:  # a phone that fails every action, or a model that will not try anything else
                 raise RuntimeError("gave up after five useless steps in a row. What was done before that stays done")
             if step["outcome"] != "ok":

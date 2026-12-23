@@ -42,6 +42,8 @@ CHARACTERS |= {c: (0xE1, *CHARACTERS[plain]) for c, plain in _shifted}
 CHARACTERS |= {c: (0xE2, *CHARACTERS[plain]) for c, plain in zip("ąćęłńóśźż", "acelnosxz", strict=True)}
 CHARACTERS |= {c.upper(): (0xE1, *CHARACTERS[c]) for c in "ąćęłńóśźż"}
 SETTINGS_APP = "com.apple.Preferences"
+# Lose nothing when started anew, and otherwise show an old search that confuses an AI
+FRESH = {"com.apple.Maps", "com.apple.AppStore", "com.apple.weather"}
 ACTIONS = [
     "tap",
     "double_tap",
@@ -121,7 +123,7 @@ class Phone:
     async def button(self, name):
         raise NotImplementedError
 
-    async def launch(self, bundle_id):
+    async def launch(self, bundle_id, fresh=False):
         raise NotImplementedError
 
     async def open_url(self, url):
@@ -184,7 +186,8 @@ class Phone:
                 raise ValueError(f"button must be one of {BUTTONS}")
             await self.button(a["button"])
         elif kind == "open_app":
-            await self.launch(await self._bundle_id(str(a.get("app", ""))))
+            bundle_id = await self._bundle_id(str(a.get("app", "")))
+            await self.launch(bundle_id, a.get("fresh") is True and bundle_id in FRESH)
         elif kind == "open_url":
             url = str(a.get("url", "")).strip()
             if not re.match(r"(https?://|prefs:|maps:)\S+$", url):
@@ -642,16 +645,16 @@ class DirectPhone(Phone):
                 await self._use(self.finger.send_button(0x0C, usage, state))
                 await asyncio.sleep(0.06)
 
-    async def launch(self, bundle_id):
+    async def launch(self, bundle_id, fresh=False):
         if bundle_id == SETTINGS_APP:  # at its first page, not where somebody left it
             return await self.open_url("prefs:root=ROOT")
-        await self._launch(bundle_id)
+        await self._launch(bundle_id, fresh=fresh)
 
     async def open_url(self, url):
         apps = {"prefs": SETTINGS_APP, "maps": "com.apple.Maps"}
         await self._launch(apps.get(url.split(":")[0], "com.apple.mobilesafari"), url)
 
-    async def _launch(self, bundle_id, url=None):
+    async def _launch(self, bundle_id, url=None, fresh=False):
         """As pymobiledevice3's launch_application, which cannot pass an address."""
         from pymobiledevice3.remote.core_device.app_service import AppServiceService
 
@@ -660,7 +663,7 @@ class DirectPhone(Phone):
             "environmentVariables": {},
             "standardIOUsesPseudoterminals": True,
             "startStopped": False,
-            "terminateExisting": bundle_id == SETTINGS_APP and bool(url),
+            "terminateExisting": fresh or (bundle_id == SETTINGS_APP and bool(url)),
             "user": {"shortName": "mobile"},
             "platformSpecificOptions": plistlib.dumps({}),
         }
@@ -884,9 +887,9 @@ class WdaPhone(Phone):
         else:
             await self._call("/wda/pressButton", {"name": {"volume-up": "volumeUp", "volume-down": "volumeDown"}[name]})
 
-    async def launch(self, bundle_id):
+    async def launch(self, bundle_id, fresh=False):
         if self.wda is None:
-            await self.starter.launch(bundle_id, kill_existing=False)
+            await self.starter.launch(bundle_id, kill_existing=fresh)
             return
         await self._call("/wda/apps/launch", {"bundleId": bundle_id})
 

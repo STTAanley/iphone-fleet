@@ -28,6 +28,10 @@ def _start():
     return _engine
 
 
+def ready():
+    return bool(_start())
+
+
 async def read(jpeg):
     """Every line of text as (text, x, y) of its middle, from 0 to 1."""
     engine = _start()
