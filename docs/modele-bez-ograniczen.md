@@ -1,19 +1,27 @@
 # Modele bez ograniczeń na kartę 8 GB
 
-Stan na 22 grudnia 2026. Karta: NVIDIA RTX 4060 Ti 8 GB, pamięć RAM 32 GB. Żaden z tych modeli nie był jeszcze
-pobrany ani sprawdzony na telefonie. To wybór na podstawie danych ze stron modeli.
+Stan na 23 grudnia 2026. Karta: NVIDIA RTX 4060 Ti 8 GB, pamięć RAM 32 GB.
 
 ## Wybór
 
-**`huihui_ai/qwen3.5-abliterated:4b`**, 3,3 GB do pobrania.
+**`huihui_ai/qwen3.5-abliterated:4b`**, 3,3 GB. Włączasz go jednym kliknięciem w *Ustawienia > Modele AI*.
 
-- Ma usunięte odmowy. Strona Ollamy podaje, że przyjmuje obrazy, ale autor nie opisuje, jak zachował tę część modelu.
-  Rozstrzygnie to przycisk „Sprawdź” w panelu. Jeśli test się nie uda, następny w kolejce jest
-  `huihui_ai/qwen3-vl-abliterated:4b`: ten sam rozmiar, model od początku do obrazów, ale słabszy w zadaniach.
-- W teście obsługi telefonu (AndroidWorld) oryginalny Qwen3.5 w wersji 4B ma 58,6, a dwa razy większa wersja 9B 57,8.
-  Większy model nie daje więc nic przy obsłudze ekranu.
-- Mieści się w pamięci karty z zapasem. To ważne, bo Windows i otwarte programy zajmowały już ok. 2,7 GB z 8 GB, więc
-  wolne było ok. 5,5 GB. Model, który się nie mieści, liczy częściowo procesor i każdy krok trwa dużo dłużej.
+Sprawdzony na prawdziwym iPhonie 11:
+
+| Zadanie | Wynik |
+| --- | --- |
+| Podaj wersję iOS | dobrze, 27 s |
+| Znajdź Glovo w App Store i podaj ocenę | dobrze, 16 s, 3 kroki |
+| Znajdź Zamek Królewski na Wawelu w Mapach i podaj adres | dobrze, 20 s, 4 kroki |
+| O czym jest strona example.com | dobrze, 11 s |
+| Policz 12 razy 7 w Kalkulatorze | źle, nie trafia w klawisze i podaje błędny wynik |
+| Podaj trzy pierwsze pizzerie z Google | nie skończył w 40 s, przewijał bez końca |
+
+Jeden krok modelu trwa ok. 1,6 s. W dziewięciu pytaniach o następny krok na prawdziwych ekranach wybrał dobrze osiem razy.
+Na początku było to trzy razy na dziewięć: pomogły lista napisów z ekranu, wymuszony format odpowiedzi i jaśniejsze pytanie.
+
+**Karta musi być wolna.** Gdy ComfyUI liczył obrazy na tej samej karcie, jeden krok trwał od 3 do ponad 60 s, a Ollama raz przerwała pracę z
+braku pamięci.
 
 ## Porównanie
 
@@ -36,15 +44,13 @@ Dla wyników Qwen3-VL źródłem jest inna praca niż dla Qwen3.5, więc te dwie
 
 - Model lokalny obsłuży telefony po kolei, a nie dwadzieścia naraz. Przy wielu telefonach szybszy będzie model w chmurze.
 - Najlepsze małe modele kończą w tym teście niecałe 60% zadań. Zadania muszą być krótkie i konkretne.
-- Model bez odmów rzadziej ostrzega. W panelu ustaw „Pyta przed każdym krokiem”.
+- Model potrafi z przekonaniem podać zły wynik, tak jak w Kalkulatorze. Ważne rzeczy sprawdzaj na zrzucie.
+- Model bez odmów rzadziej ostrzega. W panelu ustaw „Pyta o każdy krok”.
 
 ## Uruchomienie
 
-```
-ollama pull huihui_ai/qwen3.5-abliterated:4b
-```
-
-W panelu: Modele AI, Ollama, wpisz `huihui_ai/qwen3.5-abliterated:4b`, kliknij „Sprawdź”, potem „Zapisz”.
+W panelu: *Ustawienia > Modele AI > Włącz jednym kliknięciem*. Ręcznie: `ollama pull huihui_ai/qwen3.5-abliterated:4b`, a potem
+w panelu wybierz Ollamę i wpisz tę nazwę.
 
 ## Źródła
 
