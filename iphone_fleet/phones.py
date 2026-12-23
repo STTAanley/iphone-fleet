@@ -11,6 +11,7 @@ which is why pyproject.toml pins the exact version.
 import asyncio
 import base64
 import contextlib
+import difflib
 import io
 import json
 import logging
@@ -237,13 +238,43 @@ class Phone:
                     raise
 
     async def _bundle_id(self, wanted):
+        """The bundle id for a name as people, and models, write it."""
         apps = await self.apps()
         if wanted in apps.values():
             return wanted
-        matches = {n: b for n, b in apps.items() if n.lower() == wanted.lower()}
-        if not matches:
-            raise ValueError(f"app {wanted!r} is not installed")
-        return next(iter(matches.values()))
+        known = {_plain(name): bundle for name, bundle in apps.items()}
+        name = _plain(wanted)
+        close = difflib.get_close_matches(name, known, 1, 0.8)
+        found = known.get(name) or APPLE_APPS.get(name) or (close and known[close[0]])
+        if not found:
+            raise ValueError(f"app {wanted!r} is not installed. Installed: {', '.join(sorted(apps))}"[:600])
+        return found
+
+
+# English names, which models use also when the phone speaks another language
+APPLE_APPS = {
+    "settings": SETTINGS_APP,
+    "app store": "com.apple.AppStore",
+    "calculator": "com.apple.calculator",
+    "calendar": "com.apple.mobilecal",
+    "camera": "com.apple.camera",
+    "clock": "com.apple.mobiletimer",
+    "contacts": "com.apple.MobileAddressBook",
+    "files": "com.apple.DocumentsApp",
+    "mail": "com.apple.mobilemail",
+    "maps": "com.apple.Maps",
+    "messages": "com.apple.MobileSMS",
+    "notes": "com.apple.mobilenotes",
+    "phone": "com.apple.mobilephone",
+    "photos": "com.apple.mobileslideshow",
+    "reminders": "com.apple.reminders",
+    "safari": "com.apple.mobilesafari",
+    "weather": "com.apple.weather",
+}
+
+
+def _plain(name):
+    return " ".join(name.lower().split())  # "App Store" has a space on the phone that is not the usual one
 
 
 def _number(a, key, low, high):

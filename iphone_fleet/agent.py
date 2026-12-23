@@ -26,12 +26,15 @@ Actions:
 {"action": "tap", "x": X, "y": Y}   for icons and everything without a text (also "double_tap" and "long_press")
 {"action": "swipe", "x1": X, "y1": Y, "x2": X, "y2": Y}   drag a finger from the first point to the second
 {"action": "scroll", "direction": "down"}   "down" shows what is further down; also "up", "left", "right"
-{"action": "type", "text": "..."}   types into the focused field, so tap the field first
+{"action": "type", "text": "..."}   types into the focused field, so tap the field first. Only works while a keyboard with \
+letters is on the screen; in the Calculator tap its keys instead
 {"action": "key", "key": "enter"}   or "backspace"
 {"action": "button", "button": "home"}
 {"action": "open_app", "app": "Settings"}   opens any app from the installed list. Always use this instead of looking \
 for its icon
-{"action": "open_url", "url": "https://example.com"}   opens a web page in Safari. For Settings pages use one of \
+{"action": "open_url", "url": "https://example.com"}   opens a web page in Safari. To search the web always start with \
+"https://www.google.com/search?q=WORDS", for places "https://www.google.com/maps/search/WORDS". For these pages of \
+Settings always use it too: \
 "prefs:root=General", "prefs:root=General&path=About" (name, iOS version, model), "prefs:root=WIFI", \
 "prefs:root=Bluetooth", "prefs:root=DISPLAY", "prefs:root=BATTERY_USAGE", "prefs:root=Wallpaper", \
 "prefs:root=Privacy"
@@ -61,6 +64,10 @@ gets English, a Polish one Polish); the owner reads them.
 - Finish with "done" as soon as the task is complete and the screen confirms it. If it cannot be done, use \
 "done" with "success": false and say why."""
 
+ASK = (  # last in every request, because small models mostly follow the end
+    "First compare the screen with the task. If the screen already shows what the task asks for, the task is finished: "
+    'reply with "done" and write the answer itself in "result". Otherwise give the next step.'
+)
 COORDS = {
     "pixel": "Coordinates are pixels in the screenshot, which is {w} wide and {h} high, from the top left corner.",
     "norm1000": "Coordinates go from 0 to 1000 on both axes, from the top left corner, whatever the image size.",
@@ -258,10 +265,11 @@ async def execute(run, phone, limit):
         text = (
             f"Task: {run.task}\n\nThis phone is called: {run.device}\n\n{extra}Installed apps: {apps}\n\n"
             f"Done so far:\n{done}\n\nTexts on the screen now: {texts or 'unknown'}\n\n"
-            f"Steps left: {left}. The next step?"
+            f"Steps left: {left}. {ASK}"
         )
         async with limit:
-            answer, used_in, used_out = await llm.ask(run.provider, system, text, shot[0])
+            # A model that goes round in circles would give the same answer to the same question for ever
+            answer, used_in, used_out = await llm.ask(run.provider | {"stuck": stuck}, system, text, shot[0])
         answer = hide(answer)
         run.tokens_in += used_in
         run.tokens_out += used_out
@@ -338,8 +346,8 @@ async def execute(run, phone, limit):
                         duds[what] = duds.get(what, 0) + 1
             log.append(f"{step['n']}. {thought if i == 0 else 'then'} -> {what}: {step['outcome']}")
             stuck = stuck + 1 if step["outcome"].startswith(("not done: this", "unknown")) else 0
-            if stuck >= 3:  # a phone that fails every action, or a model that will not try anything else
-                raise RuntimeError(f"gave up after three times in a row: {step['outcome']}")
+            if stuck >= 5:  # a phone that fails every action, or a model that will not try anything else
+                raise RuntimeError(f"gave up after five times in a row: {step['outcome']}")
             if step["outcome"] != "ok":
                 break
     run.result = f"Stopped after {run.max_steps} steps without finishing"
@@ -380,7 +388,14 @@ async def perform(phone, action, shot, texts=()):
         why = str(getattr(e, "detail", None) or e) or type(e).__name__
         return f"unknown, the phone stopped answering ({why}): check the screen", await look(phone)
     after = await settle(phone, shot)
-    return ("ok, but the screen did not change" if same_screen(shot[0], after[0]) else "ok"), after
+    if not same_screen(shot[0], after[0]):
+        return "ok", after
+    if action["action"] in ("type", "key"):
+        return (
+            "ok, but the screen did not change: no text field is active. Tap a field, or tap the keys on the screen",
+            after,
+        )
+    return "ok, but the screen did not change", after
 
 
 async def check(provider):

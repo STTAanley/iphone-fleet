@@ -231,7 +231,7 @@ async def _ollama(p, system, text, jpeg):
         "think": False,
         "format": REPLY,
         "keep_alive": "30m",
-        "options": {"num_ctx": 8192, "num_predict": 500, "temperature": 0},
+        "options": {"num_ctx": 8192, "num_predict": 500, "temperature": min(0.5 * p.get("stuck", 0), 1.0)},
     }
     data = await _post(p, _ollama_root(p) + "/api/chat", body)
     try:

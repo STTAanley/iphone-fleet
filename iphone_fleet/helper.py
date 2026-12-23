@@ -173,7 +173,10 @@ async def install(udid, key, home, run=_run):
             account = [f"--asc-key-id={key['key_id']}", f"--asc-issuer-id={key['issuer_id']}"]
             account += [f"--asc-private-key={private}"]
             private.write_text(unseal(key["private_key"]))
-            if not saved.exists() or not cert.exists():
+            # Apple's certificates last a year
+            if not cert.exists() or not saved.exists() or time.time() - saved.stat().st_mtime > 350 * 86400:
+                for old in mine.glob("*.mobileprovision"):
+                    old.unlink()
                 word = secrets.token_hex(16)
                 command = [tool, "sign", "certificate", "appstoreconnect", *account]
                 lines = await asyncio.to_thread(run, [*command, f"--p12-output={cert}", f"--p12password={word}"])

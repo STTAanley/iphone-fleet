@@ -1,34 +1,40 @@
-# iOS 15 and 16: installing WebDriverAgent
+# iOS 15 and 16: the helper app
 
-On iOS 15 and 16 the screen cannot be touched from a computer without a helper app on the phone. That app is
-[WebDriverAgent](https://github.com/appium/WebDriverAgent), the open source one that Appium uses. It has to be signed
-with an Apple account and installed once per phone. iPhone Fleet finds it and starts it by itself after that.
+On iOS 15 and 16 a computer cannot touch the screen without a helper app on the phone. That app is
+[WebDriverAgent](https://github.com/appium/WebDriverAgent), the open source one that Appium uses. Without it iPhone Fleet
+still shows the picture, opens apps and sets the location. iPhones with iOS 17.4 or newer do not need it; there it only
+makes the picture smoother.
 
-iPhones with iOS 17.4 or newer do not need any of this.
+Apple runs such an app only when somebody with an Apple account signed it.
 
-## With a paid Apple Developer account (best for many phones)
+## Automatic, with a paid Apple Developer account
 
-One signature works on up to 100 registered iPhones for a year.
+This is the way for many phones. The [Apple Developer Program](https://developer.apple.com/programs/) costs 99 USD a year
+and covers [up to 100 iPhones](https://developer.apple.com/help/account/devices/devices-overview/).
 
-1. In the Apple developer portal, register the phones, then create a development certificate (`.p12`) and a
-   development provisioning profile (`.mobileprovision`) that includes them.
-2. Download [go-ios](https://github.com/danielpaulus/go-ios/releases).
-3. For each phone:
+1. Sign in at [appstoreconnect.apple.com](https://appstoreconnect.apple.com), open *Users and Access > Integrations* and
+   create a team key with the *Admin* role. Download its `.p8` file, which Apple allows only once.
+2. In iPhone Fleet open *Settings > Phones*, enter the *Issuer ID* and the *Key ID*, choose the file and click
+   *Check and save*. Apple is asked at once whether the key is right.
 
-   ```
-   ios ui install wda --p12file=cert.p12 --p12password=PASSWORD --profile=fleet.mobileprovision --udid=PHONE_UDID
-   ```
+From then on every connected iPhone with iOS 15 or 16 is registered, and the app signed and installed, without you. On
+newer phones the button *Smoother picture* in the same place does it.
 
-## With a free Apple ID (good for trying it out)
+What happens with your key: it is stored encrypted on this computer and sent only to Apple, by
+[go-ios](https://github.com/danielpaulus/go-ios). iPhone Fleet creates one certificate in your account and never revokes
+others. The signature lasts a year and is renewed when it runs out.
 
-Apple limits free signatures to 7 days, so you will have to repeat this every week.
+**State:** the whole way is tested with stand-ins for Apple and the phone, and the tool reaches the real Apple server. It
+has not been carried out with a real account yet. It works on Windows; elsewhere follow the steps below.
+
+## By hand, with a free Apple ID
+
+Good for trying it out on up to three phones. Apple ends such signatures after 7 days, so you repeat this every week.
 
 1. Download `WebDriverAgentRunner-Runner.zip` from the
    [WebDriverAgent releases](https://github.com/appium/WebDriverAgent/releases). Unpack it, put the `.app` folder in a
    folder named `Payload`, zip `Payload` and rename the archive to `WebDriverAgent.ipa`.
 2. Install that file with a sideloading tool such as [Sideloadly](https://sideloadly.io).
+3. On the phone: *Settings > General > VPN & Device Management*, trust the developer.
 
-## On the phone
-
-1. Settings > General > VPN & Device Management: trust the developer.
-2. Settings > Privacy & Security > Developer Mode: turn it on and restart (iOS 16 and newer).
+iPhone Fleet finds the app and starts it by itself.
