@@ -6,19 +6,27 @@ Stan na 23 grudnia 2026. Karta: NVIDIA RTX 4060 Ti 8 GB, pamięć RAM 32 GB.
 
 **`huihui_ai/qwen3.5-abliterated:4b`**, 3,3 GB. Włączasz go jednym kliknięciem w *Ustawienia > Modele AI*.
 
-Sprawdzony na prawdziwym iPhonie 11:
+**Nie zostawiaj mu telefonów bez nadzoru.** Osiem tych samych zadań na prawdziwym iPhonie 11:
 
-| Zadanie | Wynik |
-| --- | --- |
-| Podaj wersję iOS | dobrze, 27 s |
-| Znajdź Glovo w App Store i podaj ocenę | dobrze, 16 s, 3 kroki |
-| Znajdź Zamek Królewski na Wawelu w Mapach i podaj adres | dobrze, 20 s, 4 kroki |
-| O czym jest strona example.com | dobrze, 11 s |
-| Policz 12 razy 7 w Kalkulatorze | źle, nie trafia w klawisze i podaje błędny wynik |
-| Podaj trzy pierwsze pizzerie z Google | nie skończył w 40 s, przewijał bez końca |
+| Zadanie | Qwen3.5 4B bez odmów | Claude Sonnet (plan) |
+| --- | --- | --- |
+| Wersja iOS | dobrze, 24 s | dobrze, 9 s |
+| Ocena aplikacji Wolt w App Store | nie skończył w 60 s | dobrze, 23 s |
+| Adres Muzeum Narodowego w Krakowie z Map | nie skończył w 60 s | dobrze, 15 s |
+| O czym jest strona example.com | dobrze, 39 s | dobrze, 8 s |
+| Poziom baterii | nie skończył w 60 s | dobrze, 8 s |
+| Godzina w pierwszym mieście w Zegarze | dobrze, 27 s | dobrze, 7 s |
+| Jutrzejsza pogoda w Warszawie | dobrze, 22 s | dobrze, 14 s |
+| Numer telefonu restauracji z Google | **zmyślił „123 456 789”** | dobrze, 8 s |
+| **Razem** | **4 z 8** | **8 z 8** |
 
-Jeden krok modelu trwa ok. 1,6 s. W dziewięciu pytaniach o następny krok na prawdziwych ekranach wybrał dobrze osiem razy.
-Na początku było to trzy razy na dziewięć: pomogły lista napisów z ekranu, wymuszony format odpowiedzi i jaśniejsze pytanie.
+We wcześniejszych próbach mały model radził sobie też z Woltem, adresem z Map i baterią, więc jego wynik zmienia się z próby
+na próbę. Sam namysł trwa na wolnej karcie 1,5 do 2 s na krok. W tym pomiarze część karty zajmował inny program. Program
+oznacza w odpowiedziach liczby, których nie było na żadnym ekranie.
+
+Większy `huihui_ai/qwen3.5-abliterated:9b` (6,6 GB) mieści się na karcie tylko, gdy nic innego jej nie używa, i potrzebuje ok. 8 s na krok. W
+limicie 75 s skończył 3 z 8 zadań. Na 8 GB się nie opłaca. Do samodzielnej pracy otwartego modelu potrzebna jest karta z
+większą pamięcią, np. 24 GB, i większy model. Tego jeszcze nie sprawdzono.
 
 **Karta musi być wolna.** Gdy ComfyUI liczył obrazy na tej samej karcie, jeden krok trwał od 3 do ponad 60 s, a Ollama raz przerwała pracę z
 braku pamięci.

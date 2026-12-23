@@ -189,6 +189,7 @@ class Run:
         self.unpaused.set()
         self.answer = None  # future the run is waiting on
         self.job = None
+        self.loading = False  # the model is, before its first answer
         self.language = ""  # the owner's, in English, because small models answer a Polish task in English
         self.rules, self.logins = "", []  # the owner's standing rules, and the logins saved for this phone
 
@@ -196,6 +197,7 @@ class Run:
         keys = "id udid device task max_steps approval status question result tokens_in tokens_out created finished"
         out = {k: getattr(self, k) for k in keys.split()}
         out["provider"] = self.provider["name"]
+        out["loading"] = self.loading
         out["pausing"] = not self.unpaused.is_set()
         out["step_count"] = len(self.steps)
         out["last"] = self.steps[-1] if self.steps else None
@@ -266,10 +268,12 @@ async def execute(run, phone, limit):
     hide = getattr(phone, "hide", str)  # takes typed passwords out of a text
     typed = {}  # what was typed, and at which step
     opened = set()  # the apps opened so far
+    everything, doubted = run.task, False  # all texts seen so far; whether an answer was sent back
     missed = ""  # a text that was looked for in vain
     row = [None, 0]  # the last action, and how often it came in a row
     duds = {}  # how often an action has left the screen exactly as it was
 
+    run.loading = await llm.asleep(run.provider)
     while len(run.steps) < run.max_steps:
         if await run.gate():
             shot = await look(phone)
@@ -278,7 +282,7 @@ async def execute(run, phone, limit):
         done = "\n".join(log[-HISTORY:]) or "nothing yet"
         across, down = (w, h) if coords == "pixel" else (1000, 1000)
         on_screen = [(hide(t), x, y) for t, x, y in await ocr.read(shot[0])]
-        hint = ""
+        hint, everything = "", everything + "\n" + "\n".join(t for t, _, _ in on_screen)
         if missed and any(missed == t.lower() or t.lower().startswith(missed) for t, _, _ in on_screen):
             hint, missed = f'The text "{missed}" that you looked for is on the screen now: use tap_text. ', ""
         texts = "; ".join(f"{t} ({x * across:.0f}, {y * down:.0f})" for t, x, y in on_screen[:80])
@@ -295,6 +299,7 @@ async def execute(run, phone, limit):
         async with limit:
             # A model that goes round in circles would give the same answer to the same question for ever
             answer, used_in, used_out = await llm.ask(run.provider | {"stuck": stuck}, system, text, shot[0])
+        run.loading = False
         run.tokens_in += used_in
         run.tokens_out += used_out
         if await run.gate():  # paused while the model was thinking, so its answer may be out of date
@@ -337,8 +342,18 @@ async def execute(run, phone, limit):
             name, what = action["action"], describe(action, coords, shot[1])
             row = [what, row[1] + 1 if row[0] == what else 1]
 
+            made_up = unseen(action.get("result"), everything) if name == "done" and on_screen and not doubted else []
+            if made_up:
+                doubted = True  # once is enough: it may have counted or read a picture
+                step["outcome"] = f"not accepted yet: {', '.join(made_up)} was on no screen so far. Look again. Then "
+                step["outcome"] += "correct the answer, or give it once more if you are sure"
+                log.append(f"{step['n']}. {thought} -> {what}: {step['outcome']}")
+                break
             if name == "done":
                 run.result = str(action.get("result", ""))
+                doubtful = [n for n in unseen(run.result, everything) if len(re.sub(r"\D", "", n)) > 2]
+                if doubtful and on_screen:  # an address, a price, a telephone number: nobody should rely on it
+                    run.result += f" [not seen on any screen: {', '.join(doubtful)}]"
                 step["outcome"] = "finished"
                 return action.get("success") is not False
             if name == "ask_user":
@@ -391,6 +406,13 @@ async def execute(run, phone, limit):
                 break
     run.result = f"Stopped after {run.max_steps} steps without finishing"
     return False
+
+
+def unseen(result, everything):
+    """The numbers in an answer that stood nowhere: small models make up an address or a price with confidence."""
+    known = re.sub(r"\s", "", everything).replace(",", ".")
+    numbers = re.findall(r"\d+(?:[.,:]\d+)*", str(result or ""))
+    return [n for n in dict.fromkeys(numbers) if n.replace(",", ".") not in known][:4]
 
 
 def again(action, typed, now, texts):

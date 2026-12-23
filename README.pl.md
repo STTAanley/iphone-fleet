@@ -85,9 +85,9 @@ następny hub do innego kontrolera USB. Każdy telefon zajmuje na komputerze oko
 Naprawdę sprawdzone do tej pory: plan Claude, który na prawdziwym telefonie zrobił każde zlecone zadanie, i Ollama, która nie zrobiła wszystkich. Interfejs zgodny z OpenAI przechodzi też testy z
 atrapą serwera. Plan ChatGPT i Anthropic API nie były jeszcze sprawdzone.
 
-Model włączany jednym kliknięciem to [Qwen3.5 4B bez odmów](docs/modele-bez-ograniczen.md), 3,3 GB. Na karcie RTX 4060 Ti
-potrzebuje ok. 2 sekund na krok i kończy krótkie, konkretne zadania: odczytanie ustawienia, oceny w App Store albo adresu w
-Mapach. Gubi się w dłuższych i w aplikacjach bez napisów, takich jak Kalkulator. Jeśli wolisz model, który odmawia
+Model włączany jednym kliknięciem to [Qwen3.5 4B bez odmów](docs/modele-bez-ograniczen.md), 3,3 GB. **Nie zostawiaj mu telefonu
+bez nadzoru.** Z ośmiu krótkich zadań na prawdziwym iPhonie 11 skończył cztery, a raz zmyślił numer telefonu. Plan Claude
+zrobił dobrze wszystkie osiem, każde w 7 do 23 sekund. Liczby, których nie było na żadnym ekranie, są w odpowiedzi oznaczone. Jeśli wolisz model, który odmawia
 szkodliwych poleceń, wpisz `qwen3.5:4b` w *Ustawienia > Ollama*. Żeby pomóc małym modelom, program sam odczytuje napisy z
 każdego zrzutu, ale tylko na Windowsie.
 

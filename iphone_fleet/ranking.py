@@ -12,6 +12,7 @@ import time
 from urllib.parse import quote
 
 from . import ocr
+from .phones import EMPTY_MAP
 
 DISTANCE = re.compile(r"^(\d+(?:[.,]\d+)?) ?(m|km)\b\W*(.*)")  # "300 m · Mikołajska 16, Kraków"
 RATING = re.compile(r"(\d[.,]\d) ?\((\d[\d .]*)")  # "4.5 (64) (Tripadvisor)"
@@ -73,6 +74,7 @@ class Ranking:
                             self.errors.append(f"{place}: {getattr(e, 'detail', None) or e}")
                         self.done += 1
                 finally:
+                    await phone.act({"action": "open_url", "url": EMPTY_MAP})
                     await phone.act({"action": "reset_location"})
                     await phone.act({"action": "button", "button": "home"})
 
@@ -85,7 +87,9 @@ class Ranking:
         writer = csv.DictWriter(out, COLUMNS, delimiter=";", lineterminator="\r\n")
         writer.writeheader()
         for row in sorted(self.rows, key=lambda r: (r["place"], r["position"])):  # a name like "=1+1" is no formula
-            writer.writerow({k: "'" + v if isinstance(v, str) and v[:1] in "=+-@" else v for k, v in row.items()})
+            writer.writerow(
+                {k: "'" + v if isinstance(v, str) and v.startswith(tuple("=+-@")) else v for k, v in row.items()}
+            )
         return ("\ufeff" + out.getvalue()).encode()
 
     async def look(self, phone, place, latitude, longitude):

@@ -219,6 +219,18 @@ REPLY = {
 }
 
 
+async def asleep(p):
+    """Is this a local model that has to be loaded first? That takes up to a minute, which looks like a hang."""
+    if p["type"] != "ollama":
+        return False
+    try:
+        async with httpx.AsyncClient(timeout=3) as http:
+            running = (await http.get(_ollama_root(p) + "/api/ps")).json()["models"]
+        return p.get("model") not in [m["name"] for m in running]
+    except (httpx.HTTPError, ValueError, KeyError):
+        return False
+
+
 async def _ollama(p, system, text, jpeg):
     """Ollama's own API, because its OpenAI one can neither switch off thinking nor make room for a long history."""
     body = {

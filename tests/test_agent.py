@@ -22,7 +22,9 @@ class Phone:
     async def screen(self):
         out, self.looks = io.BytesIO(), getattr(self, "looks", 0) + 1
         picture = Image.new("L", (64, 128), self.shade % 256)
-        picture.putpixel((self.looks % 64, 0), (self.shade + 40) % 256)  # as on a real phone, no two pictures are quite the same
+        picture.putpixel(
+            (self.looks % 64, 0), (self.shade + 40) % 256
+        )  # as on a real phone, no two pictures are quite the same
         picture.save(out, "JPEG")
         return out.getvalue(), (64, 128)
 
@@ -398,7 +400,7 @@ def test_a_ranking_is_read_from_the_maps_app(monkeypatch, tmp_path):
     assert search.done == 2 and search.errors == ["Nowhere: no such place"]
     assert phone.acted[-2:] == ["reset_location", "button"]  # a phone never stays at the wrong place
     table = (search.folder / "ranking.csv").read_text(encoding="utf-8-sig")
-    assert table.startswith("phrase;time;place;position") and "'=Cyklop" in table
+    assert table.startswith("phrase;time;place;position") and "'=Cyklop" in table and table.count("'") == 1
 
 
 def test_a_text_looked_for_is_pointed_out_when_it_appears(monkeypatch):
@@ -419,3 +421,17 @@ def test_a_text_looked_for_is_pointed_out_when_it_appears(monkeypatch):
     run = agent.Run("udid", "phone", "task", PROVIDER, 9, "never")
     assert asyncio.run(agent.execute(run, phone, asyncio.Semaphore(1)))
     assert told == [False, False, True, False] and phone.acted == ["scroll", "tap"]
+
+
+def test_an_invented_number_is_sent_back_once(monkeypatch):
+    async def read(jpeg):
+        return [("Muzeum Narodowe", 0.3, 0.4), ("al. 3 Maja 1, 30-062 Kraków", 0.3, 0.5), ("4,5 (13 tys.)", 0.3, 0.6)]
+
+    monkeypatch.setattr(agent.ocr, "read", read)
+    done = lambda result: {"action": {"action": "done", "result": result}}
+    run, ok, asked = go(monkeypatch, Phone(), [done("47° 59′ N"), done("al. 3 Maja 1, 30-062")])
+    assert ok and asked == 2 and "47, 59 was on no screen" in run.steps[0]["outcome"] and "3 Maja" in run.result
+    assert go(monkeypatch, Phone(), [done("4.5")])[2] == 1  # written in another way, but seen
+    run, ok, asked = go(monkeypatch, Phone(), [done("123 456 789")] * 2)
+    assert ok and run.result == "123 456 789 [not seen on any screen: 123, 456, 789]"
+    assert go(monkeypatch, Phone(), [done("7 apps"), done("7 apps")])[2] == 2  # it counted them, and insists

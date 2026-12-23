@@ -42,6 +42,7 @@ CHARACTERS |= {c: (0xE1, *CHARACTERS[plain]) for c, plain in _shifted}
 CHARACTERS |= {c: (0xE2, *CHARACTERS[plain]) for c, plain in zip("ąćęłńóśźż", "acelnosxz", strict=True)}
 CHARACTERS |= {c.upper(): (0xE1, *CHARACTERS[c]) for c in "ąćęłńóśźż"}
 SETTINGS_APP = "com.apple.Preferences"
+EMPTY_MAP = "maps://?t=m"
 # Lose nothing when started anew, and otherwise show an old search that confuses an AI
 FRESH = {"com.apple.Maps", "com.apple.AppStore", "com.apple.weather"}
 ACTIONS = [
@@ -648,6 +649,8 @@ class DirectPhone(Phone):
     async def launch(self, bundle_id, fresh=False):
         if bundle_id == SETTINGS_APP:  # at its first page, not where somebody left it
             return await self.open_url("prefs:root=ROOT")
+        if bundle_id == "com.apple.Maps" and fresh:  # it brings an old search back even after being closed
+            return await self.open_url(EMPTY_MAP)
         await self._launch(bundle_id, fresh=fresh)
 
     async def open_url(self, url):

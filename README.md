@@ -83,9 +83,9 @@ controller. Each phone takes about 100 MB of memory on the computer.
 Tried for real so far: the Claude plan, which did every task it was given on a real phone, and Ollama, which did not. The OpenAI-compatible interface also passes tests
 against a stand-in server. The ChatGPT plan and the Anthropic API have not been tried yet.
 
-The one-click model is [Qwen3.5 4B without refusals](https://ollama.com/huihui_ai/qwen3.5-abliterated), 3.3 GB. On an RTX
-4060 Ti it needs about 2 seconds per step and finishes short, clear tasks such as reading a setting, a rating in the App
-Store or an address in Maps. It gets lost in longer ones and in apps without texts, such as the Calculator. If you want
+The one-click model is [Qwen3.5 4B without refusals](https://ollama.com/huihui_ai/qwen3.5-abliterated), 3.3 GB. **Do not leave
+it alone with a phone.** Of eight short tasks on a real iPhone 11 it finished four, and once it made up a telephone number;
+the Claude plan got all eight right, in 7 to 23 seconds each. Numbers in an answer that were on no screen are marked. If you want
 a model that refuses harmful requests, use `qwen3.5:4b` in *Settings > Ollama*. To help small models, the program reads the
 texts on each screenshot itself, on Windows only.
 
