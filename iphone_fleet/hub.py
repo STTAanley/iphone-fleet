@@ -661,7 +661,9 @@ def build_app(hub, port):
             raise HTTPException(400, "none of these phones can be touched")
         if hub.ranking and hub.ranking.view()["busy"]:
             raise HTTPException(409, "a ranking is under way")
-        hub.ranking = ranking.Ranking(phrase, places, HOME / "ranking")
+        hub.ranking = ranking.Ranking(
+            phrase, places, HOME / "ranking", str(body.get("mine") or ""), body.get("language") or "en"
+        )
         hub.ranking.job = asyncio.create_task(hub.ranking.run(phones))
         return hub.ranking.view()
 

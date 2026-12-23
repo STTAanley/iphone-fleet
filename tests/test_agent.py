@@ -375,7 +375,12 @@ def test_a_ranking_is_read_from_the_maps_app(monkeypatch, tmp_path):
     ]
     first = entry(0.80, "Santa Maria", "100 m Rynek 29", "Zamknięte 12:00 - 00:00", "* 4,5 (1 064) (Tripadvisor)")
     second = entry(0.93, "=Cyklop", "1,3 km Mikołajska 16")
-    pages = [[("20 znaleziono", 0.4, 0.7), *first, *second], entry(0.3, "=Cyklop", "1,3 km Mikołajska 16", "Do 23:00")]
+    tall = [
+        *entry(0.3, "=Cyklop", "1,3 km Mikołajska 16", "przy rynku"),
+        ("Do 23:00", 0.25, 0.37),
+        ("89% poleca", 0.25, 0.39),
+    ]
+    pages = [[("20 znaleziono", 0.4, 0.7), *first, *second], tall]
 
     class Mapped:
         def __init__(self):
@@ -396,18 +401,21 @@ def test_a_ranking_is_read_from_the_maps_app(monkeypatch, tmp_path):
     monkeypatch.setattr(ranking.ocr, "read", read)
     phone = Mapped()
     places = [("Rynek", 50.0, 19.0), ("Nowhere", 99.0, 19.0)]
-    search = ranking.Ranking("pizza & co", places, tmp_path, pause=0)
+    search = ranking.Ranking("pizza & co", places, tmp_path, "cyklop", "pl", pause=0)
     asyncio.run(search.run([phone]))
     assert [(r["position"], r["name"], r["metres"]) for r in search.rows] == [
         (1, "Santa Maria", 100),
         (2, "=Cyklop", 1300),
     ]
     assert search.rows[0]["rating"] == "4.5" and search.rows[0]["reviews"] == "1064"
-    assert search.rows[1]["hours"] == "Do 23:00"  # cut off at first, whole after scrolling
+    assert search.rows[1]["hours"] == "Do 23:00" and search.rows[1]["rating"] == "89%"  # whole after scrolling
+    assert [(r["found"], r["yours"]) for r in search.rows] == [(20, ""), (20, "x")]
     assert search.done == 2 and search.errors == ["Nowhere: no such place"]
     assert phone.acted[-2:] == ["reset_location", "button"]  # a phone never stays at the wrong place
     table = (search.folder / "ranking.csv").read_text(encoding="utf-8-sig")
-    assert table.startswith("phrase;time;place;position") and "'=Cyklop" in table and table.count("'") == 1
+    assert (
+        table.startswith("hasło;czas;miejsce;znaleziono;pozycja;Twój") and "'=Cyklop" in table and table.count("'") == 1
+    )
 
 
 def test_a_text_looked_for_is_pointed_out_when_it_appears(monkeypatch):
