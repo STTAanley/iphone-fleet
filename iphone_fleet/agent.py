@@ -159,7 +159,8 @@ def on_home_screen(action, texts, apps):
     """A name below an icon does nothing when tapped, so a tap on it becomes the opening of that app."""
     names = {" ".join(name.lower().split()): name for name in apps}
     shown = [(names[t.lower()], x, y) for t, x, y in texts if t.lower() in names]
-    if len(shown) < 5:  # not the home screen
+    beside = max((sum(abs(y - other) < 0.012 for _, _, other in shown) for _, _, y in shown), default=0)
+    if len(shown) < 5 or beside < 3:  # not the home screen, where names stand in rows. Settings lists them too
         return action
     for name, x, y in shown:
         by_name = action["action"] == "tap_text" and str(action.get("text")).lower().split() == name.lower().split()
@@ -266,6 +267,7 @@ async def execute(run, phone, limit):
     shot = await look(phone)
     log, mistakes, stuck = [], 0, 0
     hide = getattr(phone, "hide", str)  # takes typed passwords out of a text
+    small = run.provider["type"] == "ollama"  # needs more guarding, which would only hinder others
     typed = {}  # what was typed, and at which step
     opened = set()  # the apps opened so far
     everything, doubted = run.task, False  # all texts seen so far; whether an answer was sent back
@@ -370,9 +372,9 @@ async def execute(run, phone, limit):
                 step["outcome"] = "waited"
                 shot = await look(phone)
                 duds.clear()
-            elif name == "type" and again(action, typed, len(run.steps), on_screen):
+            elif small and name == "type" and again(action, typed, len(run.steps), on_screen):
                 step["outcome"] = "not done: you typed this just now and it is on the screen. Go on with the next step"
-            elif row[1] > (8 if name in ("scroll", "swipe", "key") else 3):
+            elif row[1] > (3 if small and name not in ("scroll", "swipe", "key") else 8):
                 step["outcome"] = "not done: you keep doing the same. Look at the screen anew and do something else"
             elif duds.get(what, 0) >= 2:
                 step["outcome"] = "not done: this changed nothing twice already, so do something else"

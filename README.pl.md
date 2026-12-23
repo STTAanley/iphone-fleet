@@ -14,8 +14,8 @@ ChatGPT, Claude, Gemini, każdą usługą zgodną z OpenAI oraz z modelami lokal
 - **Ty decydujesz.** Możesz wstrzymać zadanie, zatrzymać jeden telefon albo wszystkie. Klikając w obraz na żywo,
   przejmujesz sterowanie. Domyślnie AI pyta o zgodę przed krokami, które uzna za ryzykowne, np. wysłaniem, zakupem
   lub usunięciem.
-- **Loginy.** Zapisujesz je osobno dla każdego telefonu. Wpisuje je program, gdy AI poprosi o nie po nazwie. Jeśli hasło trafi
-  w pole, które je pokazuje, program usuwa je, zanim AI spojrzy na ekran.
+- **Loginy.** Zapisujesz je osobno dla każdego telefonu. Wpisuje je program, gdy AI poprosi o nie po nazwie. Na Windowsie
+  hasło, które trafi w pole pokazujące tekst, program usuwa, zanim AI spojrzy na ekran.
 - **Lokalizacja.** Na zaznaczonych telefonach ustawisz symulowaną pozycję GPS i wrócisz do prawdziwej.
 - **Dowolny model.** Różne zadania mogą używać różnych dostawców. Przycisk *Sprawdź* pokazuje, czy model naprawdę widzi
   ekran i trafia w przycisk, bo wiele małych modeli tego nie potrafi.
@@ -28,7 +28,8 @@ ChatGPT, Claude, Gemini, każdą usługą zgodną z OpenAI oraz z modelami lokal
 > **Stan: wczesna wersja.** Potwierdzone na prawdziwym iPhonie 11 z iOS 17.6.1: obraz na żywo, dotyk, pisanie,
 > otwieranie aplikacji, symulowana lokalizacja oraz zadania wykonane przez AI w Ustawieniach i Safari. Dwa prawdziwe
 > telefony były podłączone i sterowane naraz, 20 tylko jako telefony symulowane. Na iPhonie 8 z iOS 16.7.11 potwierdzono obraz i otwieranie
-> aplikacji, a dotyku przez WebDriverAgent jeszcze nie. **iOS 18 i nowsze nie były jeszcze sprawdzone na prawdziwym
+> aplikacji, a dotyku przez WebDriverAgent jeszcze nie. Automatycznej instalacji sterownika Apple, Ollamy i aplikacji pomocniczej nie
+> sprawdzono jeszcze na komputerze, który ich nie ma. **iOS 18 i nowsze nie były jeszcze sprawdzone na prawdziwym
 > urządzeniu.**
 
 ## Start na Windowsie

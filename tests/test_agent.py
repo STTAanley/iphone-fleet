@@ -10,7 +10,7 @@ from PIL import Image
 
 from iphone_fleet import agent, llm
 
-PROVIDER = {"id": "fake", "name": "Fake", "type": "fake", "coords": "norm1000", "max_parallel": 1}
+PROVIDER = {"id": "fake", "name": "Fake", "type": "ollama", "coords": "norm1000", "max_parallel": 1}
 
 
 class Phone:
@@ -61,6 +61,7 @@ def go(monkeypatch, phone, replies, approval="never", answers=(), max_steps=20, 
         return run, ok
 
     monkeypatch.setattr(llm, "ask", ask)
+    monkeypatch.setattr(llm, "asleep", lambda p: asyncio.sleep(0, False))  # not the Ollama of this computer
     run, ok = asyncio.run(main())
     return run, ok, len(asked)
 
@@ -345,6 +346,8 @@ def test_a_tap_on_the_name_below_an_icon_opens_the_app(monkeypatch):
     for tap in ({"action": "tap_text", "text": "app store"}, {"action": "tap", "x": 0.21, "y": 0.505}):
         assert agent.on_home_screen(tap, home, names) == opening
         assert agent.on_home_screen(tap, home[:3], names) == tap  # inside an app that mentions a few others
+    settings = [(t, 0.3, 0.1 * i) for i, (t, _, _) in enumerate(home)]  # there the row opens the app's settings
+    assert agent.on_home_screen({"action": "tap_text", "text": "Mapy"}, settings, names)["action"] == "tap_text"
     icon = {"action": "tap", "x": 0.2, "y": 0.45}
     assert agent.on_home_screen(icon, home, names) == icon
 
@@ -355,6 +358,10 @@ def test_a_model_that_repeats_itself_is_stopped(monkeypatch):
     assert len(phone.acted) == 3
     with pytest.raises(RuntimeError, match="useless"):
         go(monkeypatch, Phone(), [{"action": {"action": "tap_text", "text": "nowhere"}}] * 30, max_steps=30)
+    monkeypatch.setitem(PROVIDER, "type", "fake")  # a larger model may press "+" seven times, or type an e-mail twice
+    mail = {"action": {"action": "type", "text": "ann@example.com"}}
+    _, ok, _ = go(monkeypatch, phone := Phone(), [{"action": TAP}] * 7 + [mail, {"action": TAP}, mail, DONE])
+    assert ok and phone.acted == ["tap"] * 7 + ["type", "tap", "type"]
     scrolls = [{"action": {"action": "scroll", "direction": "down"}}] * 8
     _, ok, _ = go(monkeypatch, phone := Phone(works=("scroll",)), [*scrolls, DONE])
     assert ok and len(phone.acted) == 8  # a long list may need that many
@@ -418,6 +425,7 @@ def test_a_text_looked_for_is_pointed_out_when_it_appears(monkeypatch):
         return json.dumps(next(replies)), 1, 1
 
     monkeypatch.setattr(llm, "ask", ask)
+    monkeypatch.setattr(llm, "asleep", lambda p: asyncio.sleep(0, False))  # not the Ollama of this computer
     run = agent.Run("udid", "phone", "task", PROVIDER, 9, "never")
     assert asyncio.run(agent.execute(run, phone, asyncio.Semaphore(1)))
     assert told == [False, False, True, False] and phone.acted == ["scroll", "tap"]

@@ -13,8 +13,8 @@ Gemini, any OpenAI-compatible service, and local models through Ollama or LM Stu
   each step with its reason.
 - **Stay in charge.** Pause, stop one phone or stop them all. Touch the live picture to take over. By default the AI
   asks you before steps it considers risky, such as sending, buying or deleting.
-- **Logins.** Save them per phone. The program types them when the AI asks for one by name. If a password lands in a field
-  that shows it, the program deletes it again before the AI looks.
+- **Logins.** Save them per phone. The program types them when the AI asks for one by name. On Windows, a
+  password that lands in a field that shows it is deleted again before the AI looks.
 - **Location.** Set a simulated GPS position on the selected phones, and return to the real one.
 - **Any model.** Different tasks can use different providers. The *Test* button checks whether a model can really see a
   screen and hit a button, which many small models cannot.
@@ -28,7 +28,7 @@ Gemini, any OpenAI-compatible service, and local models through Ollama or LM Stu
 > **Status: early.** Confirmed on a real iPhone 11 with iOS 17.6.1: the live picture, touch, typing, opening apps,
 > simulated location, and an AI carrying out tasks in Settings and Safari. Two real phones were connected
 > and controlled at once, 20 only as simulated phones. On an iPhone 8 with iOS 16.7.11 the picture and opening apps are confirmed, touch through WebDriverAgent is
-> not. **iOS 18 and newer have not been tried on a real device yet.** Reports are welcome.
+> not. The automatic installation of Apple's driver, of Ollama and of the helper app has not been tried on a computer without them. **iOS 18 and newer have not been tried on a real device yet.** Reports are welcome.
 
 ## Start on Windows
 
