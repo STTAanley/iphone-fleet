@@ -66,6 +66,7 @@ class Worker:
                 "product": p.product,
                 "live_url": p.live_url,
                 "location": p.location,
+                "helper": p.helper,
             }
         known = {"ios": p.ios, "name": p.name, "model": p.model, "product": p.product} if p else {}
         return {"status": self.status, "detail": self.detail, "live_url": None, **known}
@@ -129,7 +130,8 @@ class Worker:
         first only run while something moves."""
         while True:
             phone = self.phone
-            if not self.viewers or self.state()["status"] != "ready" or lane >= max(1, min(self.lanes, phone.cameras)):
+            most = 1 if phone and phone.streams else min(self.lanes, phone.cameras) if phone else 0
+            if not self.viewers or self.state()["status"] != "ready" or lane >= max(1, most):
                 await asyncio.sleep(0.15)
                 continue
             if lane and self.pause:
@@ -142,6 +144,7 @@ class Worker:
                         await self.show(data, time.monotonic())
                         if not self.viewers:
                             break
+                    await asyncio.sleep(0.1)
                     continue
                 if self.asking and not lane:
                     await asyncio.sleep(0.05)

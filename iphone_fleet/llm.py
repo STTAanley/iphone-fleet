@@ -64,8 +64,8 @@ PRESETS = {
     },
     "ollama": {
         "name": "Ollama (local)",
-        "type": "openai",
-        "base_url": "http://127.0.0.1:11434/v1",
+        "type": "ollama",
+        "base_url": "http://127.0.0.1:11434",
         "coords": "norm1000",
         "max_parallel": 1,
     },
@@ -77,7 +77,7 @@ PRESETS = {
         "max_parallel": 1,
     },
 }
-TYPES = {"openai", "anthropic", "claude_cli", "codex_cli"}
+TYPES = {"openai", "ollama", "anthropic", "claude_cli", "codex_cli"}
 TIMEOUT = 180
 CLI_TIMEOUT = 60  # Claude Code answers one step in seconds, so past this it is stuck and a new one is quicker
 CLI_PATIENCE = 12
@@ -90,16 +90,23 @@ class LLMError(Exception):
 
 async def ask(p, system, text, jpeg):
     """Returns (answer, input tokens, output tokens). Raises LLMError with a readable reason."""
-    call = {"openai": _openai, "anthropic": _anthropic, "claude_cli": _claude_cli, "codex_cli": _codex_cli}[p["type"]]
+    call = {
+        "openai": _openai,
+        "ollama": _ollama,
+        "anthropic": _anthropic,
+        "claude_cli": _claude_cli,
+        "codex_cli": _codex_cli,
+    }[p["type"]]
     return await call(p, system, text, jpeg)
 
 
 async def models(p):
     """Model names the provider offers, or [] when it cannot list them."""
-    if p["type"] == "openai":
+    if p["type"] in ("openai", "ollama"):
+        root = p["base_url"].rstrip("/") if p["type"] == "openai" else _ollama_root(p) + "/v1"
         async with httpx.AsyncClient(timeout=15) as http:
             try:
-                r = await http.get(p["base_url"].rstrip("/") + "/models", headers=_bearer(p))
+                r = await http.get(root + "/models", headers=_bearer(p))
             except httpx.HTTPError as e:
                 raise LLMError(f"cannot reach {p['base_url']}: {type(e).__name__}") from None
         if r.status_code != 200:
@@ -130,6 +137,22 @@ def _reason(response):
     return f"HTTP {response.status_code}: {str(message)[:300]}"
 
 
+async def _post(p, url, body):
+    async with httpx.AsyncClient(timeout=TIMEOUT) as http:
+        for attempt in range(5):
+            try:
+                r = await http.post(url, json=body, headers=_bearer(p))
+                problem = None if r.status_code == 200 else _reason(r)
+                retry = r.status_code == 429 or r.status_code >= 500
+            except httpx.HTTPError as e:
+                problem, retry = f"cannot reach {p['base_url']}: {type(e).__name__}", True
+            if problem is None:
+                return r.json()
+            if not retry or attempt == 4:
+                raise LLMError(problem)
+            await asyncio.sleep(2**attempt + random.random())
+
+
 async def _openai(p, system, text, jpeg):
     url = "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()
     content = [{"type": "text", "text": text}, {"type": "image_url", "image_url": {"url": url}}]
@@ -137,26 +160,85 @@ async def _openai(p, system, text, jpeg):
         "model": p.get("model", ""),
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": content}],
     }
-    async with httpx.AsyncClient(timeout=TIMEOUT) as http:
-        for attempt in range(5):
-            try:
-                r = await http.post(p["base_url"].rstrip("/") + "/chat/completions", json=body, headers=_bearer(p))
-                problem = None if r.status_code == 200 else _reason(r)
-                retry = r.status_code == 429 or r.status_code >= 500
-            except httpx.HTTPError as e:
-                problem, retry = f"cannot reach {p['base_url']}: {type(e).__name__}", True
-            if problem is None:
-                break
-            if not retry or attempt == 4:
-                raise LLMError(problem)
-            await asyncio.sleep(2**attempt + random.random())
-    data = r.json()
+    data = await _post(p, p["base_url"].rstrip("/") + "/chat/completions", body)
     try:
         answer = data["choices"][0]["message"]["content"] or ""
     except (KeyError, IndexError, TypeError):
         raise LLMError(f"unexpected answer: {str(data)[:300]}") from None
     usage = data.get("usage") or {}
     return answer, usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0)
+
+
+def _ollama_root(p):
+    return p["base_url"].rstrip("/").removesuffix("/v1")
+
+
+def _action(names, **fields):
+    names = {"action": {"enum": names.split()}}
+    return {
+        "type": "object",
+        "properties": names | fields,
+        "required": ["action", *fields],
+        "additionalProperties": False,
+    }
+
+
+_WORDS, _NUMBER, _POINT = {"type": "string"}, {"type": "number"}, {"type": "integer", "minimum": 0, "maximum": 3000}
+# Ollama makes the model keep to this, which small models need more than any instruction
+REPLY = {
+    "type": "object",
+    "properties": {
+        "thought": {"type": "string", "maxLength": 200},
+        "actions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 3,
+            "items": {
+                "anyOf": [
+                    _action("tap_text", text=_WORDS),
+                    _action("open_app", app=_WORDS),
+                    _action("open_url", url=_WORDS),
+                    _action("tap double_tap long_press", x=_POINT, y=_POINT),
+                    _action("swipe", x1=_POINT, y1=_POINT, x2=_POINT, y2=_POINT),
+                    _action("scroll", direction={"enum": ["down", "up", "left", "right"]}),
+                    _action("type", text=_WORDS),
+                    _action("key", key={"enum": ["enter", "backspace"]}),
+                    _action("button", button={"enum": ["home"]}),
+                    _action("set_location", latitude=_NUMBER, longitude=_NUMBER),
+                    _action("reset_location"),
+                    _action("login", login=_WORDS, field={"enum": ["user", "password"]}),
+                    _action("wait", seconds=_NUMBER),
+                    _action("ask_user", question=_WORDS),
+                    _action("done", success={"type": "boolean"}, result=_WORDS),
+                ]
+            },
+        },
+        "risky": {"type": "boolean"},
+    },
+    "required": ["thought", "actions", "risky"],
+}
+
+
+async def _ollama(p, system, text, jpeg):
+    """Ollama's own API, because its OpenAI one can neither switch off thinking nor make room for a long history."""
+    body = {
+        "model": p.get("model", ""),
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": text, "images": [base64.b64encode(jpeg).decode()]},
+        ],
+        "stream": False,
+        "think": False,
+        "format": REPLY,
+        "keep_alive": "30m",
+        "options": {"num_ctx": 8192, "num_predict": 500, "temperature": 0},
+    }
+    data = await _post(p, _ollama_root(p) + "/api/chat", body)
+    try:
+        answer = data["message"]["content"]
+    except (KeyError, TypeError):
+        raise LLMError(f"unexpected answer: {str(data)[:300]}") from None
+    return answer, data.get("prompt_eval_count", 0), data.get("eval_count", 0)
 
 
 async def _anthropic(p, system, text, jpeg):

@@ -18,6 +18,8 @@ WALLPAPERS = [
     ("#d8b4ff", "#2b2a78"),
 ]
 APPS = {"Notes": "#f7c948", "Settings": "#8e8e93", "Messages": "#34c759"}
+# Named as on a real iPhone, so that scripts and tasks work the same
+BUNDLES = {"Notes": "com.apple.mobilenotes", "Settings": "com.apple.Preferences", "Messages": "com.apple.MobileSMS"}
 
 
 def _font(size):
@@ -115,7 +117,7 @@ class DemoPhone(Phone):
         pass
 
     async def apps(self):
-        return {name: f"demo.{name.lower()}" for name in APPS}
+        return BUNDLES
 
     async def press(self, x, y, seconds):
         x, y = x * W, y * H
@@ -126,11 +128,12 @@ class DemoPhone(Phone):
 
     async def drag(self, x1, y1, x2, y2, seconds):
         if y1 > 0.93 and y2 < y1:
-            self.app = None
+            self.app, self.focused = None, False
 
     async def type(self, text):
-        if self.focused:
-            self.draft += text
+        if not self.focused:
+            raise ValueError("no text field is active, tap one first")
+        self.draft += text
 
     async def key(self, name):
         if name == "backspace":
@@ -140,7 +143,7 @@ class DemoPhone(Phone):
 
     async def button(self, name):
         if name == "home":
-            self.app = None
+            self.app, self.focused = None, False
 
     async def launch(self, bundle_id):
-        self._open(bundle_id.removeprefix("demo.").title())
+        self._open(next(name for name, bundle in BUNDLES.items() if bundle == bundle_id))

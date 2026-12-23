@@ -1,21 +1,27 @@
 """Drive the phones from your own program. iphone-fleet has to be running.
+Everything it can do is listed in docs/api.md.
 
 python examples/own_script.py            opens Settings on every phone, without any AI
 python examples/own_script.py "a task"   hands the task to the first AI model on every phone that can be touched
 """
 
 import json
+import os
 import sys
 import time
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-PANEL = "http://127.0.0.1:8787"
+PANEL = os.environ.get("PANEL", "http://127.0.0.1:8787")  # another one if you started with --port
 
 
 def call(path, body=None):
     data = json.dumps(body).encode() if body else None
-    with urlopen(Request(PANEL + "/api" + path, data)) as answer:
-        return json.load(answer)
+    try:
+        with urlopen(Request(PANEL + "/api" + path, data)) as answer:
+            return json.load(answer)
+    except HTTPError as e:
+        sys.exit(f"{path}: {json.load(e)['detail']}")  # says what was wrong
 
 
 state = call("/state")

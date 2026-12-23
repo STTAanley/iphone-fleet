@@ -1,6 +1,7 @@
 """The loop that carries out one task on one phone: look, decide, act, repeat."""
 
 import asyncio
+import difflib
 import io
 import json
 import math
@@ -9,7 +10,7 @@ import uuid
 
 from PIL import Image, ImageChops, ImageDraw
 
-from . import llm
+from . import llm, ocr
 
 SYSTEM = """You operate a real iPhone for its owner. Each turn you get the task, what you did so far and a \
 screenshot of the phone as it is now. Reply with ONE JSON object and nothing else:
@@ -21,13 +22,19 @@ first one that fails or changes nothing, and then you see the new screen. Action
 "ask_user" only work as the first one.
 
 Actions:
-{"action": "tap", "x": X, "y": Y}   (also "double_tap" and "long_press")
+{"action": "tap_text", "text": "..."}   taps a text from the list of texts on the screen. The surest way to tap
+{"action": "tap", "x": X, "y": Y}   for icons and everything without a text (also "double_tap" and "long_press")
 {"action": "swipe", "x1": X, "y1": Y, "x2": X, "y2": Y}   drag a finger from the first point to the second
 {"action": "scroll", "direction": "down"}   "down" shows what is further down; also "up", "left", "right"
 {"action": "type", "text": "..."}   types into the focused field, so tap the field first
 {"action": "key", "key": "enter"}   or "backspace"
 {"action": "button", "button": "home"}
-{"action": "open_app", "app": "Settings"}   the quickest way to any app; use a name from the installed list
+{"action": "open_app", "app": "Settings"}   opens any app from the installed list. Always use this instead of looking \
+for its icon
+{"action": "open_url", "url": "https://example.com"}   opens a web page in Safari. For Settings pages use one of \
+"prefs:root=General", "prefs:root=General&path=About" (name, iOS version, model), "prefs:root=WIFI", \
+"prefs:root=Bluetooth", "prefs:root=DISPLAY", "prefs:root=BATTERY_USAGE", "prefs:root=Wallpaper", \
+"prefs:root=Privacy"
 {"action": "set_location", "latitude": 52.2297, "longitude": 21.0122}   simulates the GPS position; only when the \
 task asks for it. {"action": "reset_location"} returns to the real one
 {"action": "login", "login": "NAME", "field": "user"}   types a saved login into the focused field; "field" is "user" \
@@ -38,7 +45,9 @@ or "password". You never see the password: tap its field and look first, then se
 
 Rules:
 - %s
-- Aim for the middle of the element you want.
+- Aim for the middle of the element you want. You also get the texts found on the screen with the x and y of their \
+middle. Icons and pictures are not in that list, and it can contain misread text.
+- Say in "thought" what the screen shows now, not what you expected. Keep to what is visible.
 - If the screen did not change after your action, do not repeat it: try something else.
 - Set "risky": true on a step that sends or publishes something, spends money, deletes data, changes an \
 account or accepts terms. Inside "actions" put it on the action it is about.
@@ -47,6 +56,8 @@ account or accepts terms. Inside "actions" put it on the action it is about.
 - Write "thought", "question" and "result" in the same language as the text after "Task:" (an English task \
 gets English, a Polish one Polish); the owner reads them.
 - A black screenshot means the phone is asleep: press the home button.
+- Carry the task out now, even if the screen shows that the same was done before: the owner may repeat it on purpose.
+- A task may name several phones. Do only the part meant for the phone you are on.
 - Finish with "done" as soon as the task is complete and the screen confirms it. If it cannot be done, use \
 "done" with "success": false and say why."""
 
@@ -58,7 +69,14 @@ XY = {"x", "x1", "x2", "y", "y1", "y2"}
 APPROVALS = ("risky", "every", "never")
 FINAL = ("done", "failed", "stopped")
 HISTORY = 30
-BLIND = {"type", "key", "button", "login", "open_app"}  # may follow another action without a new look at the screen
+BLIND = {
+    "type",
+    "key",
+    "button",
+    "login",
+    "open_app",
+    "open_url",
+}  # may follow another action without a new look at the screen
 
 
 def parse_steps(answer, coords, size):
@@ -108,6 +126,23 @@ def parse_reply(answer, coords, size):
     """The first action of a reply: (thought, action, risky)."""
     thought, steps = parse_steps(answer, coords, size)
     return thought, *steps[0]
+
+
+def find_text(wanted, texts):
+    """The middle of the text on the screen that is most like the wanted one."""
+    wanted = str(wanted).strip().lower()
+    known = {t.lower(): (x, y) for t, x, y in reversed(texts)}  # of several equal ones the first
+    inside = [t for t in known if wanted and wanted in t]
+    close = (
+        [wanted]
+        if wanted in known
+        else [min(inside, key=len)]
+        if inside
+        else difflib.get_close_matches(wanted, known, 1, 0.75)
+    )
+    if not close:
+        raise ValueError(f"there is no text {wanted!r} on the screen, scroll or tap by x and y")
+    return known[close[0]]
 
 
 def same_screen(a, b):
@@ -189,8 +224,11 @@ async def settle(phone, before):
     return last
 
 
-def describe(action):
-    parts = [f"{k}={round(v, 3) if isinstance(v, float) else v}" for k, v in action.items() if k != "action"]
+def describe(action, coords="norm1000", size=None):
+    """The action in the model's own coordinates. Small models copy them from here, so another scale misleads them."""
+    w, h = size if coords == "pixel" and size else (1000, 1000)
+    scaled = {k: round(v * (w if k[0] == "x" else h)) if k in XY else v for k, v in action.items()}
+    parts = [f"{k}={v}" for k, v in scaled.items() if k != "action"]
     return f"{action['action']}({', '.join(parts)})"
 
 
@@ -200,6 +238,7 @@ async def execute(run, phone, limit):
     coords = run.provider.get("coords", "norm1000")
     shot = await look(phone)
     log, mistakes, stuck = [], 0, 0
+    hide = getattr(phone, "hide", str)  # takes typed passwords out of a text
     duds = {}  # how often an action has left the screen exactly as it was
 
     while len(run.steps) < run.max_steps:
@@ -208,17 +247,22 @@ async def execute(run, phone, limit):
         w, h = shot[1]
         system = SYSTEM % COORDS[coords].format(w=w, h=h)
         done = "\n".join(log[-HISTORY:]) or "nothing yet"
+        across, down = (w, h) if coords == "pixel" else (1000, 1000)
+        on_screen = [(hide(t), x, y) for t, x, y in await ocr.read(shot[0])]
+        texts = "; ".join(f"{t} ({x * across:.0f}, {y * down:.0f})" for t, x, y in on_screen[:80])
         left = run.max_steps - len(run.steps)
         extra = f"The owner's rules for every task:\n{run.rules}\n\n" if run.rules.strip() else ""
         if run.logins:
             names = ", ".join(f"{x['name']} ({x['user']})" if x["user"] else x["name"] for x in run.logins)
             extra += f"Saved logins: {names}\n\n"
         text = (
-            f"Task: {run.task}\n\n{extra}Installed apps: {apps}\n\n"
-            f"Done so far:\n{done}\n\nSteps left: {left}. The next step?"
+            f"Task: {run.task}\n\nThis phone is called: {run.device}\n\n{extra}Installed apps: {apps}\n\n"
+            f"Done so far:\n{done}\n\nTexts on the screen now: {texts or 'unknown'}\n\n"
+            f"Steps left: {left}. The next step?"
         )
         async with limit:
             answer, used_in, used_out = await llm.ask(run.provider, system, text, shot[0])
+        answer = hide(answer)
         run.tokens_in += used_in
         run.tokens_out += used_out
         if await run.gate():  # paused while the model was thinking, so its answer may be out of date
@@ -253,7 +297,7 @@ async def execute(run, phone, limit):
             step = {"n": len(run.steps) + 1, "time": time.time(), "thought": thought, "action": action, "outcome": ""}
             step["risky"] = risky
             run.steps.append(step)
-            name, what = action["action"], describe(action)
+            name, what = action["action"], describe(action, coords, shot[1])
 
             if name == "done":
                 run.result = str(action.get("result", ""))
@@ -284,7 +328,10 @@ async def execute(run, phone, limit):
                     shot = await look(phone)
                 else:
                     before = shot[0]
-                    step["outcome"], shot = await perform(phone, action, shot)
+                    step["outcome"], shot = await perform(phone, action, shot, on_screen)
+                    if name == "login" and action.get("field") == "password":
+                        readable = await uncover(phone, hide, shot)
+                        step["outcome"], shot = readable or (step["outcome"], shot)
                     if shot[0] != before:
                         duds.clear()
                     elif step["outcome"].startswith("ok"):
@@ -305,13 +352,27 @@ def guarded(run, action):
     return action["action"] == "login" and any(x["ask"] for x in run.logins if x["name"].lower() == wanted)
 
 
+async def uncover(phone, hide, shot):
+    """If a password can be read on the screen, its field was no password field: delete it before the AI looks."""
+    if not any(hide(t) != t for t, _, _ in await ocr.read(shot[0])):
+        return None
+    for _ in range(max(map(len, phone.typed))):
+        await phone.act({"action": "key", "key": "backspace"})
+    return "failed: this field shows what is typed, so it is not for passwords. The password was deleted", await look(
+        phone
+    )
+
+
 async def screen_moved(run, phone, shot):
     """After waiting for the owner: is the approved step still about the screen in front of us?"""
     return await run.gate() or not same_screen(shot[0], (await look(phone))[0])
 
 
-async def perform(phone, action, shot):
+async def perform(phone, action, shot, texts=()):
     try:
+        if action["action"] == "tap_text":
+            x, y = find_text(action.get("text"), texts)
+            action = {"action": "tap", "x": x, "y": y}
         await phone.act(action)
     except ValueError as e:  # the action itself was wrong, so the model can correct it
         return f"failed: {e}", shot

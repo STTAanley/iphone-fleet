@@ -6,7 +6,13 @@ def main():
     parser = argparse.ArgumentParser(prog="iphone-fleet", description="AI agents on your iPhones, with a live view.")
     parser.add_argument("command", nargs="?", default="serve", choices=["serve", "mcp"], help="serve (default) or mcp")
     parser.add_argument("--port", type=int, default=8787, help="port of the panel (default 8787)")
-    parser.add_argument("--demo", type=int, default=0, metavar="N", help="also show N simulated phones")
+    parser.add_argument(
+        "--demo",
+        type=int,
+        default=0,
+        metavar="N",
+        help="practice with N simulated phones; real ones are then left alone",
+    )
     parser.add_argument("--no-browser", action="store_true", help="do not open the panel")
     if sys.argv[1:2] == ["worker"]:  # started by the hub, one per phone
         from .worker import main as worker

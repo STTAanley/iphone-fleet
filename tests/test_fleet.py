@@ -196,7 +196,7 @@ class FakeAI(BaseHTTPRequestHandler):
         done = (
             0
             if "nothing yet" in text["text"]
-            else text["text"].split("Done so far:")[1].split("Steps left")[0].strip().count("\n") + 1
+            else text["text"].split("Done so far:")[1].split("Texts on the screen")[0].strip().count("\n") + 1
         )
         reply = {
             "choices": [{"message": {"content": json.dumps(self.scripts[name][done])}}],
@@ -418,3 +418,33 @@ def test_mcp(hub):
     shot, bad = asyncio.run(talk())
     assert shot.type == "image" and len(shot.data) > 1000
     assert "unknown action" in bad.content[0].text
+
+
+def test_what_a_first_time_user_tripped_over(hub):
+    udids = ["demo-01", "demo-02"]
+    hub.post("/api/act", json={"udids": udids, "action": {"action": "button", "button": "home"}})
+    typed = hub.post("/api/act", json={"udids": udids, "action": {"action": "type", "text": "a"}}).json()
+    assert all("no text field" in e for e in typed.values())  # it used to look as if it had worked
+    # The ids of real apps work on practice phones too, so that scripts can be tried there
+    opened = {"udids": udids, "action": {"action": "open_app", "app": "com.apple.Preferences"}}
+    assert hub.post("/api/act", json=opened).json() == dict.fromkeys(udids)
+    assert "'nobody'" in hub.post("/api/act", json={"udids": ["nobody"], "action": {}}).json()["detail"]
+    assert "open_url" in hub.post("/api/act", json={"udids": udids, "action": {"action": "x"}}).json()["demo-01"]
+    run = hub.post(
+        "/api/runs", json={"udids": udids[:1], "task": "note", "provider": "fake", "names": {"demo-01": "Till"}}
+    )
+    assert run.json()[0]["device"] == "Till"
+    hub.post("/api/stop_all")
+
+
+def test_the_program_can_be_closed_from_the_panel(hub):
+    """Has to be the last one."""
+    assert hub.post("/api/quit").status_code == 200
+
+    def gone():
+        try:
+            hub.get("/api/state")
+        except httpx.HTTPError:
+            return True
+
+    wait(gone, 15)

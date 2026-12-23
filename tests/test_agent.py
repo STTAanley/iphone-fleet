@@ -224,3 +224,60 @@ def test_a_guarded_login_asks_even_when_the_task_never_does(monkeypatch):
     run, ok, _ = go(monkeypatch, phone, replies, answers=[True, False], logins=logins)
     assert ok and phone.acted == ["tap", "login", "login"]  # Shop's password refused, Mail not asked about
     assert [s["outcome"] for s in run.steps[:4]] == ["ok", "ok", "the owner refused this step", "ok"]
+
+
+def test_tapping_by_text_and_opening_pages(monkeypatch):
+    texts = [("Wi-Fi", 0.2, 0.1), ("Ogólne", 0.25, 0.5), ("Uaktualnienia Ogólne", 0.3, 0.9), ("Ogólne", 0.7, 0.8)]
+    assert agent.find_text("ogólne", texts) == (0.25, 0.5)  # an exact match wins, and the first of two equal ones
+    assert agent.find_text("Uaktualnienia", texts) == (0.3, 0.9)
+    assert agent.find_text("0gólne", texts) == (0.25, 0.5)  # misread letters are forgiven
+    with pytest.raises(ValueError, match="no text"):
+        agent.find_text("Bateria", texts)
+
+    async def read(jpeg):
+        return texts
+
+    monkeypatch.setattr(agent.ocr, "read", read)
+    replies = [
+        {"action": {"action": "tap_text", "text": "Bateria"}},
+        {"action": {"action": "tap_text", "text": "Wi-Fi"}},
+    ]
+    phone = Phone()
+    run, ok, _ = go(monkeypatch, phone, [*replies, DONE])
+    assert ok and phone.acted == ["tap"] and "no text" in run.steps[0]["outcome"] and run.steps[1]["outcome"] == "ok"
+
+
+def test_the_history_uses_the_scale_the_model_answers_in(monkeypatch):
+    _, ok, _ = go(monkeypatch, Phone(), [{"action": TAP}, DONE])
+    assert ok and agent.describe({"action": "tap", "x": 0.5, "y": 0.25}) == "tap(x=500, y=250)"
+    assert agent.describe({"action": "tap", "x": 0.5, "y": 0.25}, "pixel", (590, 1280)) == "tap(x=295, y=320)"
+
+
+def test_a_password_in_a_readable_field_is_deleted_and_never_told(monkeypatch):
+    class Leaky(Phone):
+        typed = {"Tajne-1"}
+        field = ""
+
+        def hide(self, text):
+            return text.replace("Tajne-1", "•••")
+
+        async def act(self, action):
+            await super().act(action)
+            if action["action"] == "login":
+                self.field, self.shade = "Tajne-1", self.shade + 40
+            if action["action"] == "key":
+                self.field = self.field[:-1]
+
+    phone = Leaky()
+
+    async def read(jpeg):
+        return [(phone.field, 0.5, 0.5)] if phone.field else []
+
+    monkeypatch.setattr(agent.ocr, "read", read)
+    login = {"action": {"action": "login", "login": "Shop", "field": "password"}}
+    done = {"thought": "I read Tajne-1", "action": {"action": "done", "result": "it is Tajne-1"}}
+    logins = [{"name": "Shop", "user": "", "ask": False}]
+    run, ok, _ = go(monkeypatch, phone, [login, done], logins=logins)
+    assert ok and phone.field == "" and phone.acted == ["login"] + ["key"] * 7
+    assert "not for passwords" in run.steps[0]["outcome"]
+    assert "Tajne" not in json.dumps(run.view(), ensure_ascii=False)

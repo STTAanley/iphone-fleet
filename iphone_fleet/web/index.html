@@ -113,7 +113,9 @@ svg.i { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-widt
 #run { height: 46px; padding: 0 6px 0 20px; display: flex; align-items: center; gap: 12px }
 #run i { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: light-dark(rgb(255 255 255 / .18), rgb(11 13 16 / .1)); transition: transform .3s var(--ease) }
 #run:hover:not(:disabled) i { transform: translateY(-2px) }
+#island { container-type: inline-size }
 #tools { display: flex; align-items: center; gap: 2px; padding-top: 6px }
+@container (max-width: 960px) { #tools button span { display: none } #tools button { padding: 9px } }
 #tools button { display: flex; align-items: center; gap: 7px; padding: 7px 11px; background: none; color: var(--soft); font-size: 14px }
 #tools button:hover { color: var(--ink); background: var(--veil) }
 #tools button[aria-expanded=true], #tools button[aria-pressed=true] { color: light-dark(#fff, #0b0d10); background: var(--ink) }
@@ -166,6 +168,7 @@ dialog h1 { font-size: 24px; letter-spacing: -.02em }
 #settings[open] { display: grid; grid-template: auto minmax(0, 1fr) / 190px minmax(0, 1fr) }
 #settings > header { grid-column: 1 / 3 }
 #tabs { display: grid; gap: 2px; align-content: start; padding: 4px 0 20px 20px }
+.free { display: flex; align-items: center; gap: 22px; background: var(--veil); border-radius: 24px; padding: 18px 22px; margin-bottom: 26px } .free h3 { margin: 0 0 4px } .free progress { width: 100%; margin-top: 10px; accent-color: var(--ink) } .free .main { flex: none }
 #tabs button { background: none; text-align: left; color: var(--soft); border-radius: 14px; padding: 9px 14px }
 #tabs button[aria-selected=true] { background: var(--veil); color: var(--ink); font-weight: 600 }
 .page { overflow: auto; padding: 4px 32px 32px; scrollbar-width: thin }
@@ -281,8 +284,8 @@ html[lang=pl] [data-l=en], html[lang=en] [data-l=pl] { display: none !important 
 
 <dialog id="settings">
   <header><h1 data-t="settings"></h1><button class="icon" data-close data-tip="close"><svg class="i"><use href="#x"/></svg></button></header>
-  <div id="tabs" role="tablist"><button role="tab" data-tab="models" data-t="models"></button><button role="tab" data-tab="logins" data-t="logins"></button><button role="tab" data-tab="phones" data-t="phones"></button><button role="tab" data-tab="rules" data-t="rules"></button></div>
-  <div class="page" data-page="models"><div class="cols">
+  <div id="tabs" role="tablist"><button role="tab" data-tab="models" data-t="models"></button><button role="tab" data-tab="logins" data-t="logins"></button><button role="tab" data-tab="phones" data-t="phones"></button><button role="tab" data-tab="rules" data-t="rules"></button><button type="button" id="quit" class="bad" data-t="quit"></button></div>
+  <div class="page" data-page="models"><div id="local"></div><div class="cols">
     <div><h3 data-t="yourModels"></h3><div id="plist" class="pick"></div><h3 data-t="addModel"></h3><div id="presets" class="pick more"></div></div>
     <form id="pform" class="form">
       <p id="phint" class="soft small"></p>
@@ -291,10 +294,10 @@ html[lang=pl] [data-l=en], html[lang=en] [data-l=pl] { display: none !important 
       <label id="pkey"><span data-t="key"></span><input name="api_key" type="password" autocomplete="new-password"></label>
       <label><span data-t="model"></span><input name="model" list="mlist" autocomplete="off"></label>
       <datalist id="mlist"></datalist>
-      <div class="two">
+      <details><summary class="small soft" data-t="advanced"></summary><div class="two" style="margin-top:12px">
         <label><span data-t="coords"></span><select name="coords"><option value="pixel" data-t="cPixel"></option><option value="norm1000" data-t="cNorm"></option></select></label>
         <label><span data-t="parallel"></span><input name="max_parallel" type="number" min="1" max="50"></label>
-      </div>
+      </div></details>
       <p id="presult" class="small" role="status"></p>
       <div class="row"><button class="main" data-t="save"></button><button type="button" id="ptest" data-t="test"></button><button type="button" id="pmodels" class="quiet" data-t="listModels"></button><span class="grow"></span><button type="button" id="pdelete" class="quiet bad" data-t="remove"></button></div>
     </form>
@@ -314,6 +317,16 @@ html[lang=pl] [data-l=en], html[lang=en] [data-l=pl] { display: none !important 
   <div class="page" data-page="phones">
     <label class="switch"><span data-t="autoDev"></span><input type="checkbox" id="autodev"><span class="soft small" data-t="autoDevHint"></span></label>
     <h3 data-t="yours" style="margin-top:22px"></h3><div id="plugged"></div>
+    <form id="kform" class="form" style="margin-top:26px">
+      <h3 data-t="older"></h3>
+      <p class="soft small" data-t="olderHint"></p>
+      <ol class="soft small" id="ksteps"></ol>
+      <div class="two"><label><span>Issuer ID</span><input name="issuer_id" required autocomplete="off" placeholder="57246542-96fe-1a63-e053-0824d011072a"></label>
+      <label><span>Key ID</span><input name="key_id" required autocomplete="off" placeholder="2X9R4HXF34"></label></div>
+      <label><span data-t="keyFile"></span><input name="file" type="file" accept=".p8"></label>
+      <p id="kresult" class="small" role="status"></p>
+      <div class="row"><button class="main" data-t="saveCheck"></button><span class="grow"></span><button type="button" id="kdelete" class="quiet bad" data-t="remove"></button></div>
+    </form>
     <p style="margin-top:18px"><button type="button" id="prepare" data-t="prepare"></button></p><p class="soft small" data-t="prepareHint" style="margin-top:8px"></p>
   </div>
   <form class="page form" data-page="rules" id="rform">
@@ -336,7 +349,7 @@ html[lang=pl] [data-l=en], html[lang=en] [data-l=pl] { display: none !important 
 <li><b>Różne dane na telefonach:</b> <code>{Ania|Bartek|Celina}</code> rozdziela po kolei, a <code>{telefon}</code> wstawia nazwę telefonu.</li></ul></section>
 <section><h2>Logowanie</h2>
 <ul><li>Zapisz login w Ustawieniach. Możesz podać inne konto dla każdego telefonu.</li>
-<li>AI samo dochodzi do ekranu logowania i prosi program o wpisanie hasła. Samego hasła nie widzi.</li>
+<li>AI samo dochodzi do ekranu logowania i prosi program o wpisanie hasła. Hasło wpisuje program, a w zwykłym, czytelnym polu od razu je usuwa.</li>
 <li>Hasło wpiszesz też ręcznie: zaznacz telefony, stuknij pole i wybierz Loginy.</li>
 <li>O kod z SMS-a lub aplikacji AI zapyta Ciebie.</li></ul></section>
 <section><h2>Co umie AI, a czego nie</h2>
@@ -344,14 +357,22 @@ html[lang=pl] [data-l=en], html[lang=en] [data-l=pl] { display: none !important 
 <li>Jeden krok to jedno zapytanie do modelu, zwykle kilka do kilkunastu sekund.</li>
 <li>Niebieski ślad na ekranie pokazuje, gdzie AI właśnie stuknęło.</li>
 <li>Nie odblokuje telefonu z kodem i nie słyszy dźwięku. Może się pomylić, więc ważne rzeczy sprawdzaj.</li>
-<li>„Pyta przed ryzykiem” polega na ocenie modelu. Pełną kontrolę daje „Pyta przed każdym krokiem”.</li></ul></section>
+<li>„Pyta o ryzyko” polega na ocenie modelu. Pełną kontrolę daje „Pyta o każdy krok”.</li></ul></section>
 <section><h2>Który iPhone co potrafi</h2>
 <ul><li><b>iOS 17.4 i nowszy:</b> wszystko, bez instalowania czegokolwiek na telefonie.</li>
-<li><b>iOS 15 i 16:</b> podgląd, aplikacje i lokalizacja. Dotyk i pisanie wymagają WebDriverAgent, podpisanego kontem Apple.</li>
+<li><b>iOS 15 i 16</b> (iPhone 7, 8, X): od razu podgląd, aplikacje i lokalizacja. Dotyk i pisanie wymagają małej aplikacji pomocniczej. Program instaluje ją sam na wszystkich takich telefonach, gdy raz podasz klucz konta Apple Developer (99 USD rocznie, do 100 telefonów). Kroki znajdziesz w Ustawieniach, w zakładce Telefony.</li>
 <li>Tryb dewelopera program włączy sam, jeśli pozwolisz na to w Ustawieniach, a telefon nie ma kodu. „Zaufaj” musisz stuknąć na telefonie.</li>
-<li>„Przygotuj telefony do pracy” w Ustawieniach wyłącza zasypianie.</li></ul></section>
+<li>„Przygotuj telefony do pracy” w Ustawieniach wyłącza zasypianie i ustawia czarną tapetę, przez co obraz jest prawie trzy razy płynniejszy.</li></ul></section>
+<section><h2>Modele lokalne i bez ograniczeń</h2>
+<p>Zadziała każdy model, który widzi obrazy: przez Ollamę, LM Studio albo adres zgodny z OpenAI. Na kartę z 8 GB pamięci najlepiej zapowiada się ten, ale nie był tu jeszcze sprawdzony:</p>
+<pre>
+ollama pull huihui_ai/qwen3.5-abliterated:4b
+</pre>
+<ul><li>Potem dodaj Ollamę w Ustawieniach, wpisz tę nazwę i kliknij „Sprawdź”. Dopiero ten test pokaże, czy model widzi ekran.</li>
+<li>Model bez odmów rzadziej ostrzega przed ryzykiem, więc ustaw „Pyta o każdy krok”. Za jego działania odpowiadasz Ty.</li>
+<li>Przy modelu lokalnym zrzuty ekranu zostają na tym komputerze. Dostawca w chmurze widzi zrzut z każdego kroku.</li></ul></section>
 <section><h2>Własne programy</h2>
-<p>Skrypt w Pythonie steruje telefonami bez AI i bez kosztów. Dłuższy przykład: <code>examples/own_script.py</code>.</p>
+<p>Skrypt w Pythonie steruje telefonami bez AI i bez kosztów. Dłuższy przykład: <code>examples/own_script.py</code>, <a href="https://github.com/STTAanley/iphone-fleet/blob/main/docs/api.md" target="_blank" rel="noopener">pełny opis</a>.</p>
 <pre>
 import json
 from urllib.request import Request, urlopen
@@ -364,19 +385,11 @@ phones = [p["udid"] for p in call("/state")["devices"]]
 call("/act", {"udids": phones, "action": {"action": "open_app", "app": "com.apple.mobilenotes"}})
 call("/act", {"udids": phones, "action": {"action": "tap", "x": 0.5, "y": 0.3}})
 </pre>
-<p>Miejsce podajesz ułamkiem ekranu, 0.5 i 0.5 to środek. Akcje: <code>tap</code> <code>double_tap</code> <code>long_press</code> <code>swipe</code> <code>scroll</code> <code>type</code> <code>key</code> <code>button</code> <code>open_app</code> <code>set_location</code> <code>reset_location</code>.</p>
+<p>Miejsce podajesz ułamkiem ekranu, 0.5 i 0.5 to środek. Akcje: <code>tap</code> <code>double_tap</code> <code>long_press</code> <code>swipe</code> <code>scroll</code> <code>type</code> <code>key</code> <code>button</code> <code>open_app</code> <code>open_url</code> <code>set_location</code> <code>reset_location</code>.</p>
 <p>Claude Code i inni agenci mogą używać telefonów jako narzędzia. Zgody z panelu wtedy nie obowiązują.</p>
 <pre>
-claude mcp add iphone-fleet -- iphone-fleet mcp
+claude mcp add iphone-fleet -- iphone-fleet PORTmcp
 </pre></section>
-<section><h2>Modele lokalne i bez ograniczeń</h2>
-<p>Zadziała każdy model, który widzi obrazy: przez Ollamę, LM Studio albo adres zgodny z OpenAI. Na kartę z 8 GB pamięci najlepiej zapowiada się ten, ale nie był tu jeszcze sprawdzony:</p>
-<pre>
-ollama pull huihui_ai/qwen3.5-abliterated:4b
-</pre>
-<ul><li>Potem dodaj Ollamę w Ustawieniach, wpisz tę nazwę i kliknij „Sprawdź”. Dopiero ten test pokaże, czy model widzi ekran.</li>
-<li>Model bez odmów rzadziej ostrzega przed ryzykiem, więc ustaw „Pyta przed każdym krokiem”. Za jego działania odpowiadasz Ty.</li>
-<li>Przy modelu lokalnym zrzuty ekranu zostają na tym komputerze. Dostawca w chmurze widzi zrzut z każdego kroku.</li></ul></section>
     </div>
     <div data-l="en" style="display:contents">
 <section><h2>How it works</h2>
@@ -388,7 +401,7 @@ ollama pull huihui_ai/qwen3.5-abliterated:4b
 <li><b>Different data per phone:</b> <code>{Ann|Ben|Cleo}</code> is dealt out in order, and <code>{phone}</code> is the phone's name.</li></ul></section>
 <section><h2>Logging in</h2>
 <ul><li>Save a login in Settings. Each phone can have its own account.</li>
-<li>The AI finds its way to the login screen and asks the program to type the password. It never sees the password itself.</li>
+<li>The AI finds its way to the login screen and asks the program to type the password. In an ordinary, readable field the program deletes it again at once.</li>
 <li>By hand: select the phones, tap the field and choose Logins.</li>
 <li>For a code from a text message or an app, the AI asks you.</li></ul></section>
 <section><h2>What the AI can and cannot do</h2>
@@ -396,14 +409,22 @@ ollama pull huihui_ai/qwen3.5-abliterated:4b
 <li>One step is one request to the model, usually several seconds or more.</li>
 <li>The blue mark on a screen shows where the AI just touched.</li>
 <li>It cannot unlock a phone with a passcode or hear sound. It can be wrong, so check what matters.</li>
-<li>“Asks before risky steps” relies on the model's judgement. “Asks before every step” gives full control.</li></ul></section>
+<li>“Asks about risk” relies on the model's judgement. “Asks every step” gives full control.</li></ul></section>
 <section><h2>What each iPhone can do</h2>
 <ul><li><b>iOS 17.4 and newer:</b> everything, with nothing installed on the phone.</li>
-<li><b>iOS 15 and 16:</b> the picture, apps and location. Touch and typing need WebDriverAgent, signed with an Apple account.</li>
+<li><b>iOS 15 and 16</b> (iPhone 7, 8, X): the picture, apps and location at once. Touch and typing need a small helper app. The program installs it on all such phones by itself once you enter the key of an Apple Developer account (99 USD a year, up to 100 phones). The steps are in Settings, under Phones.</li>
 <li>The program turns on Developer Mode by itself, if you allow that in Settings and the phone has no passcode. Trust has to be tapped on the phone.</li>
-<li>“Prepare the phones for work” in Settings keeps them from falling asleep.</li></ul></section>
+<li>“Prepare the phones for work” in Settings keeps them from falling asleep and sets a black wallpaper, which makes the picture almost three times smoother.</li></ul></section>
+<section><h2>Local and unrestricted models</h2>
+<p>Any model that can see images works: through Ollama, LM Studio or an OpenAI-compatible address. For 8 GB of video memory this one looks best, but it has not been tried here yet:</p>
+<pre>
+ollama pull huihui_ai/qwen3.5-abliterated:4b
+</pre>
+<ul><li>Then add Ollama in Settings, enter that name and click Test. Only that shows whether the model sees the screen.</li>
+<li>A model without refusals warns about risks less often, so choose “Asks every step”. You are responsible for what it does.</li>
+<li>With a local model, screenshots stay on this computer. A cloud provider sees a screenshot of every step.</li></ul></section>
 <section><h2>Your own programs</h2>
-<p>A Python script drives the phones without AI. A longer example: <code>examples/own_script.py</code>.</p>
+<p>A Python script drives the phones without AI. A longer example: <code>examples/own_script.py</code>, <a href="https://github.com/STTAanley/iphone-fleet/blob/main/docs/api.md" target="_blank" rel="noopener">full reference</a>.</p>
 <pre>
 import json
 from urllib.request import Request, urlopen
@@ -416,19 +437,11 @@ phones = [p["udid"] for p in call("/state")["devices"]]
 call("/act", {"udids": phones, "action": {"action": "open_app", "app": "com.apple.mobilenotes"}})
 call("/act", {"udids": phones, "action": {"action": "tap", "x": 0.5, "y": 0.3}})
 </pre>
-<p>Places are fractions of the screen, 0.5 and 0.5 is the middle. Actions: <code>tap</code> <code>double_tap</code> <code>long_press</code> <code>swipe</code> <code>scroll</code> <code>type</code> <code>key</code> <code>button</code> <code>open_app</code> <code>set_location</code> <code>reset_location</code>.</p>
+<p>Places are fractions of the screen, 0.5 and 0.5 is the middle. Actions: <code>tap</code> <code>double_tap</code> <code>long_press</code> <code>swipe</code> <code>scroll</code> <code>type</code> <code>key</code> <code>button</code> <code>open_app</code> <code>open_url</code> <code>set_location</code> <code>reset_location</code>.</p>
 <p>Claude Code and other agents can use the phones as a tool. The panel's approvals do not apply then.</p>
 <pre>
-claude mcp add iphone-fleet -- iphone-fleet mcp
+claude mcp add iphone-fleet -- iphone-fleet PORTmcp
 </pre></section>
-<section><h2>Local and unrestricted models</h2>
-<p>Any model that can see images works: through Ollama, LM Studio or an OpenAI-compatible address. For 8 GB of video memory this one looks best, but it has not been tried here yet:</p>
-<pre>
-ollama pull huihui_ai/qwen3.5-abliterated:4b
-</pre>
-<ul><li>Then add Ollama in Settings, enter that name and click Test. Only that shows whether the model sees the screen.</li>
-<li>A model without refusals warns about risks less often, so choose “Asks before every step”. You are responsible for what it does.</li>
-<li>With a local model, screenshots stay on this computer. A cloud provider sees a screenshot of every step.</li></ul></section>
     </div>
   </div>
 </dialog>
@@ -440,52 +453,60 @@ const WORDS = {
   pl: {
     other: "EN", all: n => n === 1 ? "1 telefon" : `Wszystkie ${n}`, some: n => `${n} ${phonesPl(n)}`, say: "Powiedz, co mają zrobić", sayNone: "Najpierw dodaj model AI", run: "Uruchom", add: "Dodaj model", stopAll: "Zatrzymaj wszystko",
     f_all: phonesPl, f_working: n => n === 1 ? "pracuje" : "pracują", f_waiting: n => n === 1 ? "czeka na Ciebie" : "czekają na Ciebie", f_asleep: n => n === 1 ? "śpi" : "śpią", f_trouble: "wymaga uwagi",
-    activity: "Aktywność", models: "Modele AI", guide: "Instrukcja", close: "Zamknij", control: "Steruj", leave: "Zakończ", home: "Ekran główny", apps: "Aplikacja", text: "Tekst", place: "Miejsce", ready: "Gotowe", lock: "Zablokuj",
-    approval: "Kiedy pytać", apRisky: "Pyta przed ryzykiem", apEvery: "Pyta przed każdym krokiem", apNever: "Nie pyta", hint: n => n === 1 ? "Klikaj i pisz jak na telefonie. Esc kończy." : `Każde kliknięcie i klawisz trafia na ${n} ${phonesPl(n)}. Esc kończy.`,
-    asleep: "Śpi", loading: "Czekam na obraz", watch: "tylko podgląd", onlyWatch: "Te telefony mają tylko podgląd. Dotyk i pisanie wymagają iOS 17.4 albo WebDriverAgent.", skipped: n => `Pominięto, bo mają tylko podgląd: ${n}`, noneReady: "Żaden telefon nie jest gotowy.",
-    findApp: "Szukaj aplikacji", typeHere: "Tekst do wpisania w aktywne pole", typeOn: n => `Wpisz na: ${n} ${phonesPl(n)}`, typed: "Wpisano", where: "Szerokość i długość, np. 52.2297, 21.0122", set: "Ustaw", real: "Prawdziwa lokalizacja", badPlace: "Wpisz szerokość i długość, na przykład 52.2297, 21.0122.", placed: "Lokalizacja ustawiona", placedBack: "Wróciła prawdziwa lokalizacja",
+    activity: "Aktywność", models: "Modele AI", guide: "Instrukcja", close: "Zamknij", control: "Steruj", leave: "Zakończ", home: "Ekran główny", apps: "Aplikacja", text: "Tekst", place: "Miejsce", ready: "Zapisane", lock: "Zablokuj",
+    approval: "Kiedy pytać", apRisky: "Pyta o ryzyko", apEvery: "Pyta o każdy krok", apNever: "Nie pyta", hint: n => n === 1 ? "Klikaj i pisz jak na telefonie. Esc kończy." : `Każde kliknięcie i klawisz trafia na ${n} ${phonesPl(n)}. Esc kończy.`,
+    asleep: "Śpi", loading: "Czekam na obraz", watch: "tylko podgląd", onlyWatch: "Te telefony mają na razie tylko podgląd. Dotyk włączysz w Ustawieniach, w zakładce Telefony.", skipped: n => `Pominięto, bo mają tylko podgląd: ${n}`, noneReady: "Żaden telefon nie jest gotowy.",
+    findApp: "Szukaj aplikacji", typeHere: "Tekst do wpisania. Najpierw stuknij pole na telefonie. {Ania|Bartek} da każdemu telefonowi inny tekst.", typeOn: n => `Wpisz na: ${n} ${phonesPl(n)}`, typed: "Wysłano do aktywnego pola", site: a => `Otwórz stronę ${a}`, here: "Teraz", where: "Miasto albo współrzędne, np. 52.2297, 21.0122", set: "Ustaw", real: "Prawdziwa lokalizacja", badPlace: "Nie znam tego miasta. Wpisz współrzędne, na przykład 52.2297, 21.0122. Skopiujesz je z Map Google prawym przyciskiem myszy.", placed: "Lokalizacja ustawiona", placedBack: "Wróciła prawdziwa lokalizacja",
     cities: [["Warszawa", 52.2297, 21.0122], ["Kraków", 50.0617, 19.9373], ["Gdańsk", 54.352, 18.6466], ["Wrocław", 51.1079, 17.0385], ["Berlin", 52.52, 13.405], ["Londyn", 51.5074, -0.1278], ["Nowy Jork", 40.7128, -74.006]],
-    tasks: ["Otwórz Ustawienia i podaj wersję iOS oraz ile jest wolnego miejsca. Niczego nie zmieniaj.", "Otwórz Safari, znajdź pogodę na jutro w Warszawie i podaj temperaturę.", "Otwórz Notatki i zapisz notatkę o tytule Zakupy: mleko, chleb, kawa."], keep: "Zapisz to, co wpisano poniżej", kept: "Zapisano", writeFirst: "Najpierw wpisz zadanie w polu poniżej.",
+    tasks: ["Otwórz Ustawienia i podaj wersję iOS oraz ile jest wolnego miejsca. Niczego nie zmieniaj.", "Otwórz Safari, znajdź pogodę na jutro w Warszawie i podaj temperaturę.", "Otwórz Notatki i zapisz notatkę o tytule Zakupy: mleko, chleb, kawa."], keep: "Zapisz wpisane zadanie", kept: "Zapisano", writeFirst: "Najpierw wpisz zadanie w polu poniżej.",
     everyone: "Wszystkie telefony", keepGroup: "Zapisz zaznaczone jako grupę", groupName: "Nazwa grupy", remove: "Usuń", pickFirst: "Zaznacz telefony, żeby zapisać je jako grupę.",
-    noSecrets: "Nie wpisuj tu haseł, bo trafią do AI i historii. Zapisz je w Loginach.", allow: "Zezwól", deny: "Odmów", allowAll: n => `Zezwól na wszystkie (${n})`, answer: "Odpowiedz", more: n => `i jeszcze ${n}`, pause: "Wstrzymaj", resume: "Wznów", stop: "Zatrzymaj", copy: "Kopiuj wyniki", copyCode: "Kopiuj", copied: "Skopiowano", again: "Powtórz", noRuns: "Tu zobaczysz zadania i ich wyniki.", doneOf: (a, b) => `${a} z ${b} zakończone`,
-    s_queued: "W kolejce", s_running: "Pracuje", s_paused: "Wstrzymane", s_waiting: "Czeka na Ciebie", s_done: "Gotowe", s_failed: "Nie udało się", s_stopped: "Zatrzymane", tokens: n => `Tokeny: ${n}`,
+    noSecrets: "Nie wpisuj tu haseł, bo trafią do AI i historii. Zapisz je w Loginach.", allow: "Zezwól", deny: "Odmów", allowAll: n => `Zezwól na wszystkie (${n})`, answer: "Odpowiedz", more: n => `i jeszcze ${n}`, pause: "Wstrzymaj", resume: "Wznów", stop: "Zatrzymaj", copy: "Kopiuj wyniki", copyCode: "Kopiuj", copied: "Skopiowano", again: "Powtórz", noRuns: "Tu zobaczysz zadania i ich wyniki.", doneOf: (a, b, bad) => `${a} z ${b} zrobione${bad ? `, nieudane: ${bad}` : ""}`,
+    s_queued: "W kolejce", s_running: "Pracuje", s_paused: "Wstrzymane", s_waiting: "Czeka na Ciebie", s_done: "Zrobione", s_failed: "Nie udało się", s_stopped: "Zatrzymane", tokens: n => `Tokeny: ${n}`,
     a_tap: "stuknięcie", a_double_tap: "podwójne stuknięcie", a_long_press: "przytrzymanie", a_swipe: "przesunięcie", a_scroll: a => `przewinięcie ${{ up: "w górę", down: "w dół", left: "w lewo", right: "w prawo" }[a.direction]}`, a_type: a => `wpisanie „${a.text}”`, a_key: a => `klawisz ${a.key}`, a_button: a => a.button === "home" ? "ekran główny" : `przycisk ${a.button}`, a_open_app: a => `otwarcie: ${a.app}`, a_set_location: "zmiana lokalizacji", a_reset_location: "prawdziwa lokalizacja", a_login: a => `wpisanie ${a.field === "password" ? "hasła" : "loginu"}: ${a.login}`, a_wait: "czekanie", a_ask_user: "pytanie do Ciebie", a_done: "koniec", unchanged: "ekran się nie zmienił",
-    yourModels: "Twoje modele", addModel: "Dodaj", name: "Nazwa", address: "Adres (zgodny z OpenAI)", key: "Klucz API", model: "Model", coords: "Współrzędne", cPixel: "piksele", cNorm: "od 0 do 1000", parallel: "Zapytań naraz", save: "Zapisz", test: "Sprawdź", listModels: "Pokaż modele", saved: "Zapisano.", keyKept: "zapisany, puste nie zmienia", keyHint: "klucz albo env:NAZWA",
+    yourModels: "Twoje modele", addModel: "Dodaj", name: "Nazwa", address: "Adres (zgodny z OpenAI)", key: "Klucz API", model: "Model", quit: "Zamknij program", quitAsk: "Zamknąć iPhone Fleet? Zadania się zatrzymają, a telefony rozłączą.", quitDone: "Program jest zamknięty. Możesz zamknąć tę kartę.", advanced: "Zaawansowane", coords: "Współrzędne", cPixel: "piksele", cNorm: "od 0 do 1000", parallel: "Zapytań naraz", save: "Zapisz", test: "Sprawdź", listModels: "Pokaż modele", saved: "Zapisano.", keyKept: "zapisany, puste nie zmienia", keyHint: "klucz albo env:NAZWA",
     testing: "Model ogląda obrazek i ma trafić w przycisk…", testOk: "Działa: model widzi ekran i trafia w przycisk.", testCoords: "Działa, ale z drugim rodzajem współrzędnych. Przestawiłem to, zapisz, żeby zostało.", testBad: a => `Model nie trafił w przycisk, więc się do tego nie nadaje. Jego odpowiedź: ${a}`, found: n => `Znalezione modele: ${n}. Wybierz w polu Model.`, noList: "Ten dostawca nie podaje listy modeli.",
     h_codex_cli: "Korzysta z Twojego planu ChatGPT przez Codex CLI. Zainstaluj go i raz uruchom „codex login”.", h_claude_cli: "Korzysta z Twojego planu Claude przez Claude Code. Zainstaluj go i raz się zaloguj.", h_ollama: "Za darmo i prywatnie, na Twoim komputerze. Model musi widzieć obrazy.",
     noPhones: "Podłącz iPhone'a", noPhonesText: "Kablem do tego komputera. Odblokuj go i stuknij Zaufaj, a pojawi się tutaj.", noUsb: "Brakuje sterownika Apple", noUsbText: "Na Windowsie zainstaluj iTunes ze strony apple.com (nie ze sklepu Microsoft) i uruchom program ponownie. Na Linuksie zainstaluj usbmuxd.", offline: "Program iPhone Fleet nie działa.",
     devMode: "Włącz tryb dewelopera", devModeAsk: "Tryb dewelopera pozwala temu komputerowi uruchamiać na telefonie oprogramowanie deweloperskie, przez co telefon jest słabiej chroniony. Telefon uruchomi się ponownie. Włączyć?", devModeWait: "Telefon uruchamia się ponownie",
     settings: "Ustawienia", logins: "Loginy", phones: "Telefony", rules: "Zasady dla AI", volumeUp: "Głośniej", volumeDown: "Ciszej",
     yourLogins: "Zapisane loginy", newLogin: "Nowy login", service: "Aplikacja lub strona", user: "Login lub e-mail", password: "Hasło", onWhich: "Na których telefonach", everyPhone: "Na wszystkich", askEach: "Pytaj mnie przed każdym użyciem", hasPassword: "zapisane, puste nie zmienia",
-    loginsHint: "AI widzi tylko nazwę i prosi program o wpisanie. Hasło nigdy nie trafia do modelu, a na dysku jest zaszyfrowane.", noLogins: "Nie ma jeszcze loginów dla tych telefonów.", addLogin: "Dodaj login", typeUser: "Wpisz login", typePassword: "Wpisz hasło",
-    autoDev: "Włączaj tryb dewelopera automatycznie", autoDevHint: "Dotyczy każdego podłączonego telefonu bez kodu blokady. Telefon uruchomi się przy tym ponownie i będzie słabiej chroniony.", prepare: "Przygotuj telefony do pracy", prepareHint: "AI ustawi autoblokadę na Nigdy, żeby telefony nie zasypiały.",
-    prepareTask: "Otwórz Ustawienia > Ekran i jasność > Autoblokada i wybierz Nigdy. Jeśli tej opcji nie ma, wybierz najdłuższy czas. Niczego innego nie zmieniaj.",
+    loginsHint: "AI widzi tylko nazwę i prosi program o wpisanie. Hasło wpisuje program, a na dysku jest zaszyfrowane. AI ogląda jednak ekran, więc używaj logowania tylko w polach, które ukrywają hasło kropkami. Hasło wpisane w zwykłe pole program od razu usuwa.", noLogins: "Nie ma jeszcze loginów dla tych telefonów.", addLogin: "Dodaj login", typeUser: "Wpisz login", typePassword: "Wpisz hasło",
+    freeModel: "Darmowy model na tym komputerze", freeText: "Otwarty i bez odmów. Nic nie kosztuje, a zrzuty ekranu nie opuszczają komputera. Pobiera się raz, 3,3 GB, i potrzebuje karty graficznej z co najmniej 6 GB pamięci. Jeśli nie masz Ollamy, program ją zainstaluje.", freeGo: "Włącz jednym kliknięciem", l_start: "Uruchamiam Ollamę", l_install: "Instaluję Ollamę, to potrwa kilka minut", l_download: n => `Pobieram model: ${n}%`, l_ready: "Model jest gotowy. Zamknij ustawienia i wpisz zadanie.",
+    older: "Dotyk na iOS 15 i 16", olderHint: "Te telefony potrzebują małej aplikacji pomocniczej, WebDriverAgent. Apple uruchamia ją tylko z podpisem płatnego konta Apple Developer (99 USD rocznie, do 100 iPhone'ów). Podaj klucz raz, a program sam zarejestruje, podpisze i zainstaluje ją na każdym podłączonym telefonie. Na nowszych telefonach da płynniejszy obraz, instalujesz ją tam przyciskiem powyżej.",
+    kSteps: ["Zaloguj się na appstoreconnect.apple.com i otwórz Użytkownicy i dostęp > Integracje.", "Utwórz klucz zespołu z rolą Administrator i pobierz plik .p8. Apple pozwala pobrać go tylko raz.", "Przepisz stamtąd Issuer ID oraz Key ID i wskaż pobrany plik."],
+    keyFile: "Plik klucza (.p8)", saveCheck: "Sprawdź i zapisz", kAsking: "Pytam Apple", kOk: n => `Klucz działa. iPhone'y zarejestrowane na koncie: ${n}. Aplikacja zainstaluje się sama.`, kSaved: "Klucz jest zapisany. Plik wskaż tylko, jeśli go zmieniasz.", kAsk: "Usunąć klucz? Zainstalowane aplikacje dalej działają.", install: "Zainstaluj", again: "Spróbuj ponownie", smooth: "Płynniejszy obraz", needKey: "Najpierw podaj klucz Apple poniżej.",
+    autoDev: "Włączaj tryb dewelopera automatycznie", autoDevHint: "Dotyczy każdego podłączonego telefonu bez kodu blokady. Telefon uruchomi się przy tym ponownie i będzie słabiej chroniony.", prepare: "Przygotuj telefony do pracy", prepareHint: "AI ustawi autoblokadę na Nigdy, żeby telefony nie zasypiały, i czarną tapetę. Kolorowa tapeta spowalnia obraz prawie trzykrotnie, bo telefon długo pakuje każdy zrzut. Dotychczasowa tapeta zostaje w telefonie.",
+    prepareTask: "Otwórz Ustawienia > Ekran i jasność > Autoblokada i wybierz Nigdy. Jeśli tej opcji nie ma, wybierz najdłuższy czas. Potem Ustawienia > Tapeta > Dodaj nową tapetę > Kolor (w górnym rzędzie, przewiń go w lewo) > czarny > Dodaj > Ustaw jako parę tapet. Zgadzam się na obie zmiany, nie pytaj o nie. Niczego nie usuwaj i niczego innego nie zmieniaj. Na koniec wróć na ekran główny.",
     rulesHint: "Dołączane do każdego zadania na każdym telefonie.", rulesExample: "Np. Nie klikaj reklam. Gdy aplikacja prosi o ocenę, wybierz Nie teraz.", retry: n => `Ponów nieudane (${n})`, perPhone: "Różne dane na telefonach: {Ania|Bartek|Celina} rozdziela po kolei, {telefon} wstawia nazwę.",
     yours: "Twoje telefony teraz", c: ["Telefon", "Obraz", "Aplikacje i lokalizacja", "Dotyk i pisanie"], yes: "tak", no: "nie", notYet: "niepołączony", rename: "Kliknij dwa razy, żeby zmienić nazwę",
   },
   en: {
     other: "PL", all: n => n === 1 ? "1 phone" : `All ${n}`, some: n => `${n} ${n === 1 ? "phone" : "phones"}`, say: "Say what they should do", sayNone: "Add an AI model first", run: "Run", add: "Add a model", stopAll: "Stop everything",
     f_all: n => n === 1 ? "phone" : "phones", f_working: "working", f_waiting: "waiting for you", f_asleep: "asleep", f_trouble: n => n === 1 ? "needs attention" : "need attention",
-    activity: "Activity", models: "AI models", guide: "Guide", close: "Close", control: "Control", leave: "Finish", home: "Home screen", apps: "App", text: "Text", place: "Place", ready: "Ready", lock: "Lock",
-    approval: "When to ask", apRisky: "Asks before risky steps", apEvery: "Asks before every step", apNever: "Never asks", hint: n => n === 1 ? "Click and type as if on the phone. Esc to finish." : `Every click and key goes to ${n} phones. Esc to finish.`,
-    asleep: "Asleep", loading: "Waiting for the picture", watch: "watch only", onlyWatch: "These phones can only be watched. Touch and typing need iOS 17.4 or WebDriverAgent.", skipped: n => `Skipped, because they can only be watched: ${n}`, noneReady: "No phone is ready.",
-    findApp: "Find an app", typeHere: "Text for the active field", typeOn: n => `Type on ${n} ${n === 1 ? "phone" : "phones"}`, typed: "Typed", where: "Latitude and longitude, e.g. 52.2297, 21.0122", set: "Set", real: "Real location", badPlace: "Write latitude and longitude, for example 52.2297, 21.0122.", placed: "Location set", placedBack: "Back to the real location",
+    activity: "Activity", models: "AI models", guide: "Guide", close: "Close", control: "Control", leave: "Finish", home: "Home screen", apps: "App", text: "Text", place: "Place", ready: "Saved", lock: "Lock",
+    approval: "When to ask", apRisky: "Asks about risk", apEvery: "Asks every step", apNever: "Never asks", hint: n => n === 1 ? "Click and type as if on the phone. Esc to finish." : `Every click and key goes to ${n} phones. Esc to finish.`,
+    asleep: "Asleep", loading: "Waiting for the picture", watch: "watch only", onlyWatch: "These phones can only be watched. You can turn on touch in Settings, under Phones.", skipped: n => `Skipped, because they can only be watched: ${n}`, noneReady: "No phone is ready.",
+    findApp: "Find an app", typeHere: "Text to type. Tap a field on the phone first. {Ann|Ben} gives each phone a different text.", typeOn: n => `Type on ${n} ${n === 1 ? "phone" : "phones"}`, typed: "Sent to the active field", site: a => `Open ${a}`, here: "Now", where: "A city or coordinates, e.g. 52.2297, 21.0122", set: "Set", real: "Real location", badPlace: "I do not know this city. Enter coordinates, for example 52.2297, 21.0122. A right click in Google Maps copies them.", placed: "Location set", placedBack: "Back to the real location",
     cities: [["Warsaw", 52.2297, 21.0122], ["Berlin", 52.52, 13.405], ["London", 51.5074, -0.1278], ["Paris", 48.8566, 2.3522], ["New York", 40.7128, -74.006], ["San Francisco", 37.7749, -122.4194], ["Tokyo", 35.6762, 139.6503]],
-    tasks: ["Open Settings and tell me the iOS version and how much space is free. Change nothing.", "Open Safari, find tomorrow's weather in London and give me the temperature.", "Open Notes and write a note titled Shopping: milk, bread, coffee."], keep: "Save what is written below", kept: "Saved", writeFirst: "Write a task in the field below first.",
+    tasks: ["Open Settings and tell me the iOS version and how much space is free. Change nothing.", "Open Safari, find tomorrow's weather in London and give me the temperature.", "Open Notes and write a note titled Shopping: milk, bread, coffee."], keep: "Save the task you wrote", kept: "Saved", writeFirst: "Write a task in the field below first.",
     everyone: "All phones", keepGroup: "Save the selection as a group", groupName: "Group name", remove: "Remove", pickFirst: "Select phones to save them as a group.",
-    noSecrets: "Do not write passwords here, the AI and the history would have them. Save them under Logins.", allow: "Allow", deny: "Refuse", allowAll: n => `Allow all (${n})`, answer: "Answer", more: n => `and ${n} more`, pause: "Pause", resume: "Resume", stop: "Stop", copy: "Copy results", copyCode: "Copy", copied: "Copied", again: "Repeat", noRuns: "Tasks and their results appear here.", doneOf: (a, b) => `${a} of ${b} finished`,
+    noSecrets: "Do not write passwords here, the AI and the history would have them. Save them under Logins.", allow: "Allow", deny: "Refuse", allowAll: n => `Allow all (${n})`, answer: "Answer", more: n => `and ${n} more`, pause: "Pause", resume: "Resume", stop: "Stop", copy: "Copy results", copyCode: "Copy", copied: "Copied", again: "Repeat", noRuns: "Tasks and their results appear here.", doneOf: (a, b, bad) => `${a} of ${b} done${bad ? `, failed: ${bad}` : ""}`,
     s_queued: "Queued", s_running: "Working", s_paused: "Paused", s_waiting: "Waiting for you", s_done: "Done", s_failed: "Failed", s_stopped: "Stopped", tokens: n => `Tokens: ${n}`,
     a_tap: "tap", a_double_tap: "double tap", a_long_press: "long press", a_swipe: "swipe", a_scroll: a => `scroll ${a.direction}`, a_type: a => `type “${a.text}”`, a_key: a => `press ${a.key}`, a_button: a => `${a.button} button`, a_open_app: a => `open ${a.app}`, a_set_location: "change location", a_reset_location: "real location", a_login: a => `type the ${a.field === "password" ? "password" : "login"} for ${a.login}`, a_wait: "wait", a_ask_user: "ask you", a_done: "finish", unchanged: "the screen did not change",
-    yourModels: "Your models", addModel: "Add", name: "Name", address: "Address (OpenAI-compatible)", key: "API key", model: "Model", coords: "Coordinates", cPixel: "pixels", cNorm: "0 to 1000", parallel: "Requests at once", save: "Save", test: "Test", listModels: "List models", saved: "Saved.", keyKept: "saved, empty keeps it", keyHint: "key, or env:NAME",
+    yourModels: "Your models", addModel: "Add", name: "Name", address: "Address (OpenAI-compatible)", key: "API key", model: "Model", quit: "Close the program", quitAsk: "Close iPhone Fleet? Its tasks stop and the phones are let go.", quitDone: "The program is closed. You can close this tab.", advanced: "Advanced", coords: "Coordinates", cPixel: "pixels", cNorm: "0 to 1000", parallel: "Requests at once", save: "Save", test: "Test", listModels: "List models", saved: "Saved.", keyKept: "saved, empty keeps it", keyHint: "key, or env:NAME",
     testing: "The model looks at a picture and must hit a button…", testOk: "Works: the model sees the screen and hits the button.", testCoords: "Works, but with the other kind of coordinates. I switched it for you, save to keep it.", testBad: a => `The model missed the button, so it is not suited to this. Its answer: ${a}`, found: n => `${n} models found, pick one in the Model field.`, noList: "This provider has no model list.",
     h_codex_cli: "Uses your ChatGPT plan through the Codex CLI. Install it and run “codex login” once.", h_claude_cli: "Uses your Claude plan through Claude Code. Install it and sign in once.", h_ollama: "Free and private, on your own computer. The model must be able to see images.",
     noPhones: "Plug in an iPhone", noPhonesText: "By cable, into this computer. Unlock it and tap Trust, and it appears here.", noUsb: "Apple's driver is missing", noUsbText: "On Windows, install iTunes from apple.com (not from the Microsoft Store) and restart this program. On Linux, install usbmuxd.", offline: "The iPhone Fleet program is not running.",
     devMode: "Turn on Developer Mode", devModeAsk: "Developer Mode lets this computer run developer software on the phone, which makes the phone less secure. The phone will restart. Turn it on?", devModeWait: "The phone is restarting",
     settings: "Settings", logins: "Logins", phones: "Phones", rules: "Rules for the AI", volumeUp: "Volume up", volumeDown: "Volume down",
     yourLogins: "Saved logins", newLogin: "New login", service: "App or site", user: "Login or e-mail", password: "Password", onWhich: "On which phones", everyPhone: "On all of them", askEach: "Ask me before each use", hasPassword: "saved, empty keeps it",
-    loginsHint: "The AI only sees the name and asks the program to type it. The password never reaches the model, and on Windows it is encrypted on disk.", noLogins: "There are no logins for these phones yet.", addLogin: "Add a login", typeUser: "Type login", typePassword: "Type password",
-    autoDev: "Turn on Developer Mode automatically", autoDevHint: "On every connected phone without a passcode. The phone restarts and is less protected afterwards.", prepare: "Prepare the phones for work", prepareHint: "The AI sets Auto-Lock to Never, so the phones do not fall asleep.",
-    prepareTask: "Open Settings > Display & Brightness > Auto-Lock and choose Never. If there is no such option, choose the longest time. Change nothing else.",
+    loginsHint: "The AI only sees the name and asks the program to type. The program types the password, and on the disk it is encrypted. The AI does look at the screen though, so use logins only in fields that hide a password with dots. A password typed into an ordinary field is removed again at once.", noLogins: "There are no logins for these phones yet.", addLogin: "Add a login", typeUser: "Type login", typePassword: "Type password",
+    freeModel: "Free model on this computer", freeText: "Open and without refusals. It costs nothing, and screenshots never leave this computer. It downloads once, 3.3 GB, and needs a graphics card with at least 6 GB of memory. If you do not have Ollama, the program installs it.", freeGo: "Turn on with one click", l_start: "Starting Ollama", l_install: "Installing Ollama, this takes a few minutes", l_download: n => `Downloading the model: ${n}%`, l_ready: "The model is ready. Close the settings and write a task.",
+    older: "Touch on iOS 15 and 16", olderHint: "These phones need a small helper app, WebDriverAgent. Apple only runs it when a paid Apple Developer account signed it (99 USD a year, up to 100 iPhones). Enter the key once, and the program registers, signs and installs it on every connected phone by itself. On newer phones it makes the picture smoother; there you install it with the button above.",
+    kSteps: ["Sign in at appstoreconnect.apple.com and open Users and Access > Integrations.", "Create a team key with the Admin role and download its .p8 file. Apple lets you download it only once.", "Copy the Issuer ID and the Key ID from there, and choose the downloaded file."],
+    keyFile: "Key file (.p8)", saveCheck: "Check and save", kAsking: "Asking Apple", kOk: n => `The key works. iPhones registered in the account: ${n}. The app will install itself.`, kSaved: "The key is saved. Choose a file only to change it.", kAsk: "Remove the key? Apps already installed keep working.", install: "Install", again: "Try again", smooth: "Smoother picture", needKey: "Enter the Apple key below first.",
+    autoDev: "Turn on Developer Mode automatically", autoDevHint: "On every connected phone without a passcode. The phone restarts and is less protected afterwards.", prepare: "Prepare the phones for work", prepareHint: "The AI sets Auto-Lock to Never, so the phones do not fall asleep, and a black wallpaper. A colourful one makes the picture almost three times slower, because the phone takes long to pack each screenshot. The old wallpaper stays on the phone.",
+    prepareTask: "Open Settings > Display & Brightness > Auto-Lock and choose Never. If there is no such option, choose the longest time. Then Settings > Wallpaper > Add New Wallpaper > Color (in the top row, scroll it to the left) > black > Add > Set as Wallpaper Pair. I agree to both changes, do not ask about them. Delete nothing and change nothing else. At the end go back to the home screen.",
     rulesHint: "Added to every task on every phone.", rulesExample: "E.g. Do not tap ads. When an app asks for a rating, choose Not now.", retry: n => `Retry failed (${n})`, perPhone: "Different data per phone: {Ann|Ben|Cleo} is dealt out in order, {phone} is the phone's name.",
     yours: "Your phones right now", c: ["Phone", "Picture", "Apps and location", "Touch and typing"], yes: "yes", no: "no", notYet: "not connected", rename: "Double-click to rename",
   },
@@ -500,6 +521,12 @@ const DETAILS_PL = [
   [/^iOS (\S+) only shows.*/, "iOS $1: tylko podgląd, otwieranie aplikacji i lokalizacja. Dotyk i pisanie wymagają WebDriverAgent"],
   [/^The phone has a passcode.*/, "Telefon ma kod blokady, więc tryb dewelopera można włączyć tylko w jego Ustawieniach"],
   [/^Stopped by the owner/, "Zatrzymane przez Ciebie"], [/^Stopped after (\d+) steps.*/, "Przerwane po $1 krokach, bez końca zadania"],
+  [/^Install Ollama from.*/, "Zainstaluj Ollamę ze strony ollama.com i kliknij ponownie"], [/^Ollama does not start.*/, "Ollama się nie uruchamia. Otwórz ją raz ręcznie i kliknij ponownie"], [/^The download keeps.*/, "Pobieranie ciągle się przerywa. Sprawdź internet i kliknij ponownie"],
+  [/^Installing WebDriverAgent.*/, "Instaluję aplikację pomocniczą, to trwa około minuty"],
+  [/^Apple refused the key.*/, "Apple odrzuciło klucz. Sprawdź Key ID, Issuer ID i plik .p8"],
+  [/^The Key ID is.*/, "Key ID to 10 wielkich liter i cyfr, np. 2X9R4HXF34"], [/^The Issuer ID looks.*/, "Issuer ID wygląda tak: 57246542-96fe-1a63-e053-0824d011072a"],
+  [/^Choose the \.p8.*/, "Wskaż plik .p8, który Apple pozwoliło pobrać jeden raz"], [/^The \.p8 file is damaged.*/, "Plik .p8 jest uszkodzony. Utwórz w Apple nowy klucz"],
+  [/^This Apple account has no room.*/, "Na tym koncie Apple nie ma miejsca na kolejny certyfikat deweloperski. Unieważnij stary na developer.apple.com"],
   [/^Turning on Developer Mode.*/, "Włączam tryb dewelopera, telefon uruchamia się ponownie"],
   [/^Opening the tunnel/, "Otwieram połączenie"], [/^Mounting Apple.*/, "Wgrywam obraz deweloperski Apple (za pierwszym razem pobiera go z sieci)"],
   [/^ConnectionError: could not download.*/, "Nie udało się pobrać obrazu deweloperskiego Apple, sprawdź internet. Próbuję dalej"],
@@ -907,6 +934,12 @@ function drawTop() {
   $("none").hidden = !empty;
   paint($("none"), empty, () => empty ? [h("i"), h("h2", {}, T[empty]), h("p", {}, T[empty + "Text"])] : []);
 }
+function drawLocal() {
+  const l = state.local, have = state.providers.some(p => p.model === l?.model);
+  if (!l || $("settings").open === false) return;
+  paint($("local"), [l, have], () => have && !l.busy && l.step !== "ready" ? [] : h("section", { className: "free" }, h("div", { className: "grow" }, h("h3", {}, T.freeModel), h("p", { className: "small soft" }, l.error ? inWords(l.error) : l.busy || l.step === "ready" ? (t => typeof t === "function" ? t(l.percent) : t)(T["l_" + l.step]) : T.freeText), l.busy ? h("progress", l.step === "download" ? { max: 100, value: l.percent } : { max: 100 }) : null),
+    l.busy || l.step === "ready" && !l.error ? null : h("button", { type: "button", className: "main", onclick: () => attempt(async () => { await api("POST", "/local-model"); await refresh(); }) }, T.freeGo)));
+}
 function drawIsland() {
   const to = targets(), n = to.length, one = n === 1 && phone(to[0]), model = state.providers.length > 0;
   $("who").querySelector("span").textContent = one && (hands || picked.size) ? title(one) : hands || picked.size ? T.some(n) : T.all(n);
@@ -936,7 +969,7 @@ function drawAsks() {
       const who = runs.length > 4 ? `${T.some(runs.length)}: ${runs.slice(0, 3).map(titleOf).join(", ")}…` : runs.map(titleOf).join(", ");
       return h("div", { className: "ask" }, h("div", { className: "grow" }, h("h3", {}, who), h("p", { className: "small" }, q.kind === "approval" ? q.text.split("\n")[0] : q.text), q.kind === "approval" ? h("p", { className: "what" }, did(runs[0].last?.action) || q.text.split("\n").at(-1)) : h("p", { className: "soft small" }, T.noSecrets)),
         q.kind === "approval" ? h("div", { className: "row" }, h("button", { type: "button", onclick: () => answer(runs, false) }, T.deny), h("button", { type: "button", className: "main", onclick: () => answer(runs, true) }, runs.length > 1 ? T.allowAll(runs.length) : T.allow))
-          : h("form", { onsubmit: e => { e.preventDefault(); answer(runs, input.value); } }, input, h("button", { className: "main" }, T.answer)));
+          : h("form", { onsubmit: e => { e.preventDefault(); const said = input.value; input.value = ""; input.blur(); answer(runs, said); } }, input, h("button", { className: "main" }, T.answer)));
     });
     if (groups.length > 2) rows.push(h("p", { className: "soft small", style: "padding:0 0 8px 16px" }, T.more(asks.length - groups[0].length - groups[1].length)));
     return rows;
@@ -949,6 +982,10 @@ $("stopall").onclick = () => attempt(async () => { await api("POST", "/stop_all"
 $("lang").onclick = () => { localStorage.lang = lang = lang === "pl" ? "en" : "pl"; translate(); if (tray) openTray(tray, true); draw(); };
 
 // ---- The tray inside the island
+const PLACES = { warszawa: [52.2297, 21.0122], krakow: [50.0617, 19.9373], lodz: [51.7592, 19.456], wroclaw: [51.1079, 17.0385], poznan: [52.4064, 16.9252], gdansk: [54.352, 18.6466], szczecin: [53.4285, 14.5528], bydgoszcz: [53.1235, 18.0084], lublin: [51.2465, 22.5684], bialystok: [53.1325, 23.1688], katowice: [50.2649, 19.0238], gdynia: [54.5189, 18.5305], sopot: [54.4418, 18.5601], czestochowa: [50.8118, 19.1203], radom: [51.4027, 21.1471], rzeszow: [50.0412, 21.9991], torun: [53.0138, 18.5984], kielce: [50.8661, 20.6286], gliwice: [50.2945, 18.6714], zabrze: [50.3249, 18.7857], olsztyn: [53.7784, 20.4801], opole: [50.6751, 17.9213], "bielsko-biala": [49.8224, 19.0469], zakopane: [49.2992, 19.9496], "zielona gora": [51.9356, 15.5062], tychy: [50.1372, 18.9664], plock: [52.5468, 19.7064], koszalin: [54.1944, 16.1722],
+  berlin: [52.52, 13.405], london: [51.5074, -0.1278], londyn: [51.5074, -0.1278], paris: [48.8566, 2.3522], paryz: [48.8566, 2.3522], praga: [50.0755, 14.4378], prague: [50.0755, 14.4378], wieden: [48.2082, 16.3738], vienna: [48.2082, 16.3738], madryt: [40.4168, -3.7038], madrid: [40.4168, -3.7038], rzym: [41.9028, 12.4964], rome: [41.9028, 12.4964], amsterdam: [52.3676, 4.9041], "new york": [40.7128, -74.006], "nowy jork": [40.7128, -74.006], "los angeles": [34.0522, -118.2437], chicago: [41.8781, -87.6298], tokyo: [35.6762, 139.6503], tokio: [35.6762, 139.6503], dubai: [25.2048, 55.2708], dubaj: [25.2048, 55.2708] };
+const plain = text => text.trim().toLowerCase().replaceAll("ł", "l").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const nameOf = ([a, b]) => { const known = Object.entries(PLACES).find(([, [x, y]]) => Math.abs(x - a) + Math.abs(y - b) < .02); return known ? known[0].replace(/(^|[ -])\p{L}/gu, c => c.toUpperCase()) : `${a.toFixed(3)}, ${b.toFixed(3)}`; };
 function openTray(which, again) {
   tray = which === tray && !again ? null : which;
   for (const b of all("[data-tray]")) b.ariaExpanded = b.dataset.tray === tray;
@@ -971,7 +1008,8 @@ const TRAYS = {
   apps() {
     const grid = h("div", { className: "apps" }), find = h("input", { placeholder: T.findApp, ariaLabel: T.findApp, autofocus: true, autocomplete: "off" });
     let apps = [];
-    const fill = () => grid.replaceChildren(...apps.filter(a => a.name.toLowerCase().includes(find.value.trim().toLowerCase())).map(a => a.tile));
+    const address = () => { const v = find.value.trim(); return /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/i.test(v) ? (/^https?:/i.test(v) ? v : "https://" + v) : ""; };
+    const fill = () => grid.replaceChildren(...(address() ? [h("button", { type: "button", style: "grid-column:1/-1", onclick: () => { const url = address(); openTray(null); together({ action: "open_url", url }); } }, T.site(address().replace(/^https?:\/\//, "")))] : []), ...apps.filter(a => a.name.toLowerCase().includes(find.value.trim().toLowerCase())).map(a => a.tile));
     find.oninput = fill;
     attempt(async () => {
       const to = targets(), found = new Map();
@@ -989,13 +1027,19 @@ const TRAYS = {
   },
   text() {
     const text = h("textarea", { rows: 3, placeholder: T.typeHere, ariaLabel: T.typeHere, autofocus: true });
-    return h("form", { style: "display:grid;gap:10px;justify-items:end", onsubmit: async e => { e.preventDefault(); if (text.value && await together({ action: "type", text: text.value })) { text.value = ""; toast(T.typed); } } }, text, h("button", { className: "main" }, T.typeOn(targets().length)));
+    const go = async () => {
+      const each = Object.entries(perPhone(targets(), text.value)), same = new Set(each.map(x => x[1])).size < 2;
+      const sent = same ? [await together({ action: "type", text: each[0][1] })] : await Promise.all(each.map(([u, t]) => together({ action: "type", text: t }, [u])));
+      if (sent.every(Boolean)) { text.value = ""; toast(T.typed); }
+    };
+    return h("form", { style: "display:grid;gap:10px;justify-items:end", onsubmit: e => { e.preventDefault(); if (text.value) go(); } }, text, h("button", { className: "main" }, T.typeOn(targets().length)));
   },
   place() {
     const go = async action => { if (await together(action)) { toast(action.action === "reset_location" ? T.placedBack : T.placed); openTray(null); refresh(); } };
     const at = (latitude, longitude) => go({ action: "set_location", latitude, longitude }), own = h("input", { placeholder: T.where, ariaLabel: T.where, autocomplete: "off" });
-    return [h("div", { className: "row" }, T.cities.map(([name, a, b]) => h("button", { type: "button", onclick: () => at(a, b) }, name))),
-      h("form", { className: "row", onsubmit: e => { e.preventDefault(); const m = own.value.trim().match(/^(-?\d+(?:\.\d+)?)[,;\s]+(-?\d+(?:\.\d+)?)$/); m ? at(+m[1], +m[2]) : toast(T.badPlace); } }, h("div", { className: "grow" }, own), h("button", { className: "main" }, T.set), h("button", { type: "button", onclick: () => go({ action: "reset_location" }) }, T.real))];
+    const now = Map.groupBy(targets().map(phone).filter(d => d.location), d => nameOf(d.location));
+    return [now.size ? h("p", { className: "soft small", style: "padding-left:14px" }, `${T.here}: ` + [...now].map(([where, list]) => `${where} (${list.map(title).join(", ")})`).join(" · ")) : null, h("div", { className: "row" }, T.cities.map(([name, a, b]) => h("button", { type: "button", onclick: () => at(a, b) }, name))),
+      h("form", { className: "row", onsubmit: e => { e.preventDefault(); const m = own.value.trim().match(/^(-?\d+(?:\.\d+)?)[,;\s]+(-?\d+(?:\.\d+)?)$/); const town = PLACES[plain(own.value)]; m ? at(+m[1], +m[2]) : town ? at(...town) : toast(T.badPlace); } }, h("div", { className: "grow" }, own), h("button", { className: "main" }, T.set), h("button", { type: "button", onclick: () => go({ action: "reset_location" }) }, T.real))];
   },
   logins() {
     const to = targets(), names = [...new Set(state.logins.filter(l => !l.phones.length || l.phones.some(u => to.includes(u))).map(l => l.name))], add = h("button", { type: "button", className: "quiet", onclick: () => openSettings("logins") }, T.addLogin);
@@ -1012,8 +1056,9 @@ const TRAYS = {
 
 // ---- A task for all of them. {a|b|c} gives each phone its own part, {telefon} or {phone} its name.
 const inOrder = udids => state.devices.map(d => d.udid).filter(u => udids.includes(u));  // the same phone gets the same part again
+const perPhone = (udids, text) => Object.fromEntries(inOrder(udids).map((u, i) => [u, text.replace(/\{(?:telefon|phone)\}/gi, title(phone(u))).replace(/\{([^{}]*\|[^{}]*)\}/g, (_, list) => { const parts = list.split("|"); return parts[i % parts.length].trim(); })]));
 const start = (udids, task, texts) => api("POST", "/runs", { udids, task, provider: $("provider").value, approval: $("approval").value, max_steps: 60,
-  texts: texts || Object.fromEntries(inOrder(udids).map((u, i) => [u, task.replace(/\{(?:telefon|phone)\}/gi, title(phone(u))).replace(/\{([^{}]*\|[^{}]*)\}/g, (_, list) => { const parts = list.split("|"); return parts[i % parts.length].trim(); })])) });
+  texts: texts || perPhone(udids, task), names: Object.fromEntries(udids.map(u => [u, title(phone(u))])) });
 $("say").onsubmit = e => {
   e.preventDefault();
   if (!state.providers.length) return openSettings("models");
@@ -1048,7 +1093,7 @@ function batch(runs) {
   const bad = runs.filter(r => r.status === "failed" && phone(r.udid) && newest(r.udid) === r);  // not if something was tried since
   const going = runs.filter(r => !FINAL.includes(r.status)), pausing = going.length && going.every(r => r.pausing || r.status === "queued");
   const each = command => attempt(async () => { await Promise.all(going.filter(r => command === "stop" || r.status !== "queued").map(r => api("POST", `/runs/${r.id}/${command}`))); refresh(); });
-  return h("section", { className: "batch" }, h("div", {}, h("p", { className: "soft small" }, `${new Date(runs[0].created * 1000).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" })} · ${T.doneOf(runs.length - going.length, runs.length)}`), h("h2", {}, runs[0].template)),
+  return h("section", { className: "batch" }, h("div", {}, h("p", { className: "soft small" }, `${new Date(runs[0].created * 1000).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" })} · ${T.doneOf(runs.filter(r => r.status === "done").length, runs.length, runs.filter(r => r.status === "failed").length)}`), h("h2", {}, runs[0].template)),
     h("div", { className: "row" }, going.length ? [h("button", { onclick: () => each(pausing ? "resume" : "pause") }, pausing ? T.resume : T.pause), h("button", { className: "bad", onclick: () => each("stop") }, T.stop)]
       : [bad.length ? h("button", { onclick: () => attempt(async () => { await start(bad.map(r => r.udid), runs[0].template, Object.fromEntries(bad.map(r => [r.udid, r.task]))); refresh(); }) }, T.retry(bad.length)) : null, h("button", { onclick: () => { hands = null; picked.clear(); runs.forEach(r => phone(r.udid) && picked.add(r.udid)); $("task").value = runs[0].template; $("task").focus(); draw(); } }, T.again), h("button", { onclick: () => navigator.clipboard.writeText(runs.map(r => [titleOf(r), T["s_" + r.status], inWords(r.result)].map(v => v.replace(/\s+/g, " ")).join("\t")).join("\n")).then(() => toast(T.copied)) }, T.copy)]),
     runs.map(r => {
@@ -1064,7 +1109,7 @@ function step(s) {
   return h("li", {}, h("span", {}, String(s.n)), h("div", {}, s.thought || "", s.action ? h("small", {}, [did(s.action), /did not change/.test(s.outcome) ? T.unchanged : /^(ok|finished)$/.test(s.outcome || "ok") ? "" : s.outcome].filter(Boolean).join(", ")) : null));
 }
 
-function draw() { drawWall(); drawTop(); drawIsland(); drawSide(); }
+function draw() { drawWall(); drawTop(); drawIsland(); drawSide(); drawLocal(); }
 async function refresh() {
   try { state = await api("GET", "/state"); if (hands && !(hands = hands.filter(u => isReady(phone(u)))).length) hands = null; draw(); }
   catch (e) { console.error(e); $("filters").painted = null; $("filters").textContent = e.message; }
@@ -1073,11 +1118,15 @@ async function refresh() {
 // ---- Sheets
 for (const b of all("[data-close]")) b.onclick = () => b.closest("dialog").close();
 for (const d of all("dialog")) d.onclick = e => { if (e.target === d) d.close(); };
+// What can be done about WebDriverAgent on this phone: installed by itself where touch needs it, on demand elsewhere
+const helperOf = d => d.helper !== "missing" && d.helper !== "broken" ? null : [
+  d.helper_error ? h("div", { className: "small bad" }, inWords(d.helper_error)) : null,
+  h("button", { type: "button", className: "quiet small", onclick: () => state.apple_key ? attempt(async () => { await api("POST", `/devices/${d.udid}/helper`); await refresh(); openSettings("phones"); }) : toast(T.needKey) }, d.helper_error || d.helper === "broken" ? T.again : watchOnly(d) ? T.install : T.smooth)];
 const table = () => state.devices.length ? h("table", {}, h("tr", {}, T.c.map(t => h("th", { scope: "col" }, t))), state.devices.map(d => h("tr", {}, h("td", {}, title(d), h("div", { className: "soft small" }, d.ios && d.ios !== "demo" ? "iOS " + d.ios : "")),
-  isReady(d) ? [true, true, !watchOnly(d)].map(ok => h("td", {}, ok ? T.yes : T.no)) : h("td", { colSpan: 3 }, inWords(d.detail) || T.notYet)))) : h("p", { className: "soft" }, T.noPhonesText);
+  isReady(d) ? [true, true, !watchOnly(d)].map((ok, i) => h("td", {}, ok ? T.yes : T.no, i === 2 ? helperOf(d) : null)) : h("td", { colSpan: 3 }, inWords(d.detail) || T.notYet)))) : h("p", { className: "soft" }, T.noPhonesText);
 $("openguide").onclick = () => { $("can").replaceChildren(table()); $("guide").showModal(); };
 for (const pre of all("pre")) {
-  pre.textContent = pre.textContent.trim().replaceAll("PANEL", location.origin);
+  pre.textContent = pre.textContent.trim().replaceAll("PANEL", location.origin).replace("PORT", location.port === "8787" ? "" : `--port ${location.port} `);
   const box = h("div", { className: "code" }), b = h("button", { type: "button", onclick: () => navigator.clipboard.writeText(pre.textContent).then(() => toast(T.copied)) });
   b.dataset.t = "copyCode";
   pre.replaceWith(box);
@@ -1089,14 +1138,32 @@ function openSettings(tab) {
   for (const p of all("[data-page]")) p.hidden = p.dataset.page !== tab;
   if (tab === "models") { const first = state.providers[0]; first ? edit(first.id, first, true) : edit("claude", presets.claude, false); }
   if (tab === "logins") editLogin(state.logins[0]);
-  if (tab === "phones") { $("autodev").checked = state.settings.auto_developer_mode; $("plugged").replaceChildren(table()); }
+  if (tab === "phones") { $("autodev").checked = state.settings.auto_developer_mode; $("plugged").replaceChildren(table()); editKey(); }
   if (tab === "rules") $("rform").elements.rules.value = state.settings.rules;
   if (!$("settings").open) $("settings").showModal();
+  drawLocal();
 }
 for (const b of all("[data-tab]")) b.onclick = () => openSettings(b.dataset.tab);
+$("quit").onclick = async () => { if (!confirm(T.quitAsk)) return; await api("POST", "/quit").catch(() => {}); document.body.replaceChildren(h("p", { style: "padding:80px;text-align:center" }, T.quitDone)); };
 $("opensettings").onclick = () => openSettings("models");
 const saveSettings = body => attempt(async () => { await api("PUT", "/settings", body); await refresh(); toast(T.saved); });
 $("autodev").onchange = e => saveSettings({ auto_developer_mode: e.target.checked });
+function editKey() {
+  const f = $("kform").elements, k = state.apple_key;
+  f.issuer_id.value = k?.issuer_id || ""; f.key_id.value = k?.key_id || ""; f.file.value = "";
+  $("ksteps").replaceChildren(...T.kSteps.map(t => h("li", {}, t)));
+  $("ksteps").hidden = !!k; $("kdelete").hidden = !k; $("kresult").textContent = k ? T.kSaved : "";
+}
+$("kform").onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target.elements;
+  $("kresult").textContent = T.kAsking;
+  try {
+    const { registered } = await api("PUT", "/apple-key", { issuer_id: f.issuer_id.value, key_id: f.key_id.value, private_key: f.file.files[0] ? await f.file.files[0].text() : "" });
+    await refresh(); editKey(); $("kresult").textContent = T.kOk(registered);
+  } catch (e) { $("kresult").textContent = inWords(e.message); }
+};
+$("kdelete").onclick = () => confirm(T.kAsk) && attempt(async () => { await api("DELETE", "/apple-key"); await refresh(); editKey(); });
 $("rform").onsubmit = e => { e.preventDefault(); saveSettings({ rules: e.target.elements.rules.value }); };
 $("prepare").onclick = () => { $("settings").close(); $("task").value = T.prepareTask; $("task").focus(); };
 function editLogin(l) {
@@ -1113,7 +1180,7 @@ function editLogin(l) {
 $("lform").onsubmit = e => {
   e.preventDefault();
   const f = e.target.elements, id = editing.id;
-  attempt(async () => { await api("PUT", `/logins/${id}`, { name: f.name.value, user: f.user.value, password: f.password.value, ask: f.ask.checked, phones: [...$("lphones").querySelectorAll("input:checked")].map(b => b.value).filter(Boolean) }); await refresh(); editLogin(state.logins.find(l => l.id === id)); toast(T.saved); });
+  attempt(async () => { await api("PUT", `/logins/${id}`, { name: f.name.value, user: f.user.value, password: f.password.value, ask: f.ask.checked, phones: [...$("lphones").querySelectorAll("input:checked")].map(b => b.value).filter(Boolean) }); await refresh(); editLogin(state.logins.find(l => l.id === id)); if (tray) openTray(tray, true); toast(T.saved); });
 };
 $("ldelete").onclick = () => attempt(async () => { await api("DELETE", `/logins/${editing.id}`); await refresh(); editLogin(state.logins[0]); });
 function edit(id, p, exists) {
@@ -1121,9 +1188,9 @@ function edit(id, p, exists) {
   for (const key of ["name", "base_url", "model", "coords", "max_parallel"]) form.elements[key].value = p[key] ?? "";
   form.elements.api_key.value = "";
   form.elements.api_key.placeholder = p.has_key ? T.keyKept : T.keyHint;
-  $("purl").hidden = p.type !== "openai";
-  $("pkey").hidden = p.type.endsWith("_cli");
-  $("phint").textContent = T["h_" + p.type] || (/:11434/.test(p.base_url) ? T.h_ollama : "");
+  $("purl").hidden = !["openai", "ollama"].includes(p.type);
+  $("pkey").hidden = p.type.endsWith("_cli") || p.type === "ollama";
+  $("phint").textContent = T["h_" + p.type] || "";
   $("pdelete").hidden = !exists;
   $("presult").textContent = "";
   $("mlist").replaceChildren();

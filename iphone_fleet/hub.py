@@ -20,7 +20,7 @@ import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 
-from . import agent, llm
+from . import agent, helper, llm, local
 from .phones import enable_developer_mode
 from .vault import MARK, seal, unseal
 
@@ -30,6 +30,8 @@ WEB = Path(__file__).parent / "web"
 MAX_RUNS_KEPT = 300
 SETTINGS = {"auto_developer_mode": False, "rules": ""}  # and their defaults
 RESTARTING = "Turning on Developer Mode, the phone restarts"
+INSTALLING = "Installing WebDriverAgent, this takes about a minute"
+HELP_AGAIN = 6 * 3600  # seconds before a failed installation is tried again by itself
 
 
 def free_port():
@@ -47,9 +49,14 @@ class Device:
         self.port, self.live_port = free_port(), free_port()
         self.state = {"status": "connecting", "detail": "Starting"}
         self.busy = asyncio.Lock()  # one task at a time, the others queue here
-        self.switching, self.switch_after = False, 0.0  # Developer Mode is being turned on; when to try next
+        self.switching, self.switch_after = (
+            "",
+            0.0,
+        )  # what is being done to the phone; when Developer Mode is tried next
+        self.help_after, self.help_error = 0.0, ""  # when WebDriverAgent is installed next, and why it failed
         self.process = None
         self.frame, self.frame_no = b"", 0
+        self.typed = set()  # saved passwords typed here, to keep them out of what the AI and the history get
         self.wanted, self.following = (0, 0), None  # (size, lanes) the panels want, and the task that fetches it
 
     def start(self):
@@ -98,9 +105,9 @@ class Device:
             self.start()
             return
         try:
-            self.state = (await self.call("GET", "/state", timeout=5)).json()
+            self.state = (await self.call("GET", "/state", timeout=5)).json() | {"helper_error": self.help_error}
             if self.switching:
-                self.state |= {"status": "connecting", "detail": RESTARTING}
+                self.state |= {"status": "connecting", "detail": self.switching}
         except HTTPException:
             pass  # still starting
 
@@ -159,7 +166,15 @@ class Device:
             action = {"action": "type", "text": unseal(login[field]), "secret": field == "password"}
             if not action["text"]:
                 raise ValueError(f"the login {wanted!r} has no {field}")
+            if field == "password":
+                self.typed.add(action["text"])
         await self.call("POST", "/act", json=action)
+
+    def hide(self, text):
+        """The text without any saved password that was typed on this phone."""
+        for password in self.typed:
+            text = text.replace(password, "•••")
+        return text
 
     def logins(self):
         """The logins meant for this phone, its own before the ones for every phone."""
@@ -187,6 +202,8 @@ class Hub:
         saved = json.loads(self.config_file.read_text(encoding="utf-8")) if self.config_file.exists() else {}
         self.providers, self.logins = saved.get("providers", {}), saved.get("logins", {})
         self.settings = SETTINGS | saved.get("settings", {})
+        self.local = local.LocalModel()
+        self.apple_key = saved.get("apple_key")  # signs WebDriverAgent, see helper.py
 
     def save(self):
         HOME.mkdir(parents=True, exist_ok=True)
@@ -195,6 +212,7 @@ class Hub:
             if not p.get("api_key", "").startswith((MARK, "env:")):
                 p["api_key"] = seal(p.get("api_key", ""))
         config = {"providers": self.providers, "logins": self.logins, "settings": self.settings}
+        config["apple_key"] = self.apple_key
         temp.touch(mode=0o600)
         temp.write_text(json.dumps(config, indent=2), encoding="utf-8")
         temp.replace(self.config_file)
@@ -236,23 +254,47 @@ class Hub:
                     for device in self.devices.values():
                         off = device.state["status"] == "needs_action" and "Developer Mode" in device.state["detail"]
                         if off and not device.switching and time.monotonic() > device.switch_after:
-                            device.switching = True
+                            device.switching = RESTARTING
                             task = asyncio.create_task(self.developer_mode(device))
                             task.add_done_callback(lambda t: t.cancelled() or t.exception())  # logged already
+                if self.apple_key:
+                    for device in self.devices.values():
+                        # Newer phones work without it, so there it is only installed when asked for
+                        untouchable = (
+                            device.state["status"] == "ready" and "need WebDriverAgent" in device.state["detail"]
+                        )
+                        if untouchable and not device.switching and time.monotonic() > device.help_after:
+                            device.switching = INSTALLING
+                            task = asyncio.create_task(self.install_helper(device))
+                            task.add_done_callback(lambda t: t.cancelled() or t.exception())
             except Exception:
                 log.exception("watch")
             await asyncio.sleep(1)
 
     async def developer_mode(self, device):
         """Turn it on from here, because the phone's own process ends when the phone restarts."""
-        device.switching, device.switch_after = True, time.monotonic() + 600
+        device.switching, device.switch_after = RESTARTING, time.monotonic() + 600
         try:
             await asyncio.wait_for(enable_developer_mode(device.udid), 240)
         except Exception as e:
             log.warning("developer mode of %s: %r", device.udid, e)
             raise
         finally:
-            device.switching = False
+            device.switching = ""
+
+    async def install_helper(self, device):
+        """Install WebDriverAgent, then connect to the phone anew, which starts it."""
+        device.switching, device.help_after = INSTALLING, time.monotonic() + HELP_AGAIN
+        try:
+            await helper.trust(device.udid, await helper.install(device.udid, self.apple_key, HOME))
+            device.help_error = ""
+            await asyncio.to_thread(device.stop)  # refresh() starts it again
+        except Exception as e:
+            device.help_error = str(e) if isinstance(e, helper.HelperError) else f"{type(e).__name__}: {e}"[:300]
+            log.warning("installing WebDriverAgent on %s: %r", device.udid, e)
+            raise
+        finally:
+            device.switching = ""
 
     def look(self):
         """Fetch each phone's picture as large and as fast as any open panel wants it."""
@@ -266,7 +308,7 @@ class Hub:
 
     def device(self, udid):
         if udid not in self.devices:
-            raise HTTPException(404, "this phone is not connected")
+            raise HTTPException(404, f"no connected phone has the id {udid!r}, see /api/state")
         return self.devices[udid]
 
     def run(self, run_id):
@@ -279,9 +321,9 @@ class Hub:
             raise HTTPException(400, "add an AI provider first")
         return with_key({"id": provider_id, **self.providers[provider_id]})
 
-    def start_run(self, udid, task, provider_id, max_steps, approval, batch="", template=""):
+    def start_run(self, udid, task, provider_id, max_steps, approval, batch="", template="", name=""):
         device, provider = self.device(udid), self.provider(provider_id)
-        run = agent.Run(udid, phone_label(device.state) or udid, task, provider, max_steps, approval)
+        run = agent.Run(udid, name or phone_label(device.state) or udid, task, provider, max_steps, approval)
         run.batch, run.template = batch or run.id, template or task
         for old in [r for r in self.runs.values() if r.status in agent.FINAL][: max(0, len(self.runs) - MAX_RUNS_KEPT)]:
             del self.runs[old.id]
@@ -335,7 +377,7 @@ def check_provider(body, old):
     p = {k: str(body.get(k) or "").strip() for k in ("name", "type", "base_url", "model", "api_key", "coords")}
     if p["type"] not in llm.TYPES:
         raise HTTPException(400, "unknown provider type")
-    if p["type"] == "openai" and not re.match(r"https?://", p["base_url"]):
+    if p["type"] in ("openai", "ollama") and not re.match(r"https?://", p["base_url"]):
         raise HTTPException(400, "the address must start with http:// or https://")
     if p["coords"] not in agent.COORDS:
         raise HTTPException(400, "unknown coordinate style")
@@ -395,6 +437,8 @@ def build_app(hub, port):
                 for i, x in hub.logins.items()
             ],
             "settings": hub.settings,
+            "apple_key": hub.apple_key and {k: hub.apple_key[k] for k in ("key_id", "issuer_id")},
+            "local": hub.local.view(),
             "usb_error": hub.usb_error,
         }
 
@@ -457,6 +501,35 @@ def build_app(hub, port):
             raise HTTPException(502, f"{type(e).__name__}: {e}"[:300]) from None
         return {"ok": True}
 
+    @app.post("/api/devices/{udid}/helper")
+    async def install_helper(udid: str):
+        """Install WebDriverAgent now. Returns at once, the phone's state tells how it goes."""
+        device = hub.device(udid)
+        if not hub.apple_key:
+            raise HTTPException(400, "Add your Apple key in Settings > Phones first")
+        if not device.switching:
+            device.switching = INSTALLING
+            device.job = asyncio.create_task(hub.install_helper(device))
+            device.job.add_done_callback(lambda t: t.cancelled() or t.exception())
+        return {"ok": True}
+
+    @app.put("/api/apple-key")
+    async def save_apple_key(request: Request):
+        """key_id, issuer_id and private_key, the text of the .p8 file. Saved only when Apple accepts it."""
+        key = helper.check_key(await request.json(), hub.apple_key)
+        registered = await helper.ask_apple(key)
+        hub.apple_key = key
+        for device in hub.devices.values():
+            device.help_after, device.help_error = 0.0, ""
+        hub.save()
+        return {"registered": registered}
+
+    @app.delete("/api/apple-key")
+    async def delete_apple_key():
+        hub.apple_key = None
+        hub.save()
+        return {"ok": True}
+
     icons = {}  # bundle id -> PNG, the same on every phone
 
     @app.get("/api/devices/{udid}/icons/{bundle_id}")
@@ -500,8 +573,13 @@ def build_app(hub, port):
         for udid in udids:  # check them all before starting any
             hub.device(udid)
         texts, batch = body.get("texts") or {}, secrets.token_hex(6)  # texts: what differs per phone
+        names = body.get("names") or {}  # as the panel shows them, so that the AI knows them too
         return [
-            shown(hub.start_run(u, str(texts.get(u) or task), provider, steps, approval, batch, task))
+            shown(
+                hub.start_run(
+                    u, str(texts.get(u) or task), provider, steps, approval, batch, task, str(names.get(u) or "")
+                )
+            )
             for u in dict.fromkeys(udids)
         ]
 
@@ -529,6 +607,22 @@ def build_app(hub, port):
             run.answer.set_result(answer)
         else:
             raise HTTPException(404, "unknown command")
+        return {"ok": True}
+
+    @app.post("/api/local-model")
+    async def local_model():
+        """Set up a free model on this computer. Returns at once, the state tells how it goes."""
+
+        def ready(provider):
+            hub.providers["local"] = check_provider(provider, None)
+            hub.save()
+
+        hub.local.start(ready)
+        return {"ok": True}
+
+    @app.post("/api/quit")
+    async def quit_program():
+        hub.quit()
         return {"ok": True}
 
     @app.post("/api/stop_all")
@@ -610,11 +704,13 @@ async def serve(port, demo, browser):
     config.timeout_graceful_shutdown = 2
     watching = asyncio.create_task(hub.watch())
     url = f"http://127.0.0.1:{port}/"
-    print(f"iPhone Fleet: {url}  (Ctrl+C stops it)")
+    print(f"iPhone Fleet: {url}  (Ctrl+C stops it)", flush=True)
     if browser:
         asyncio.get_running_loop().call_later(1, webbrowser.open, url)
     try:
-        await uvicorn.Server(config).serve()
+        server = uvicorn.Server(config)
+        hub.quit = lambda: setattr(server, "should_exit", True)
+        await server.serve()
     finally:
         watching.cancel()
         for run in hub.runs.values():

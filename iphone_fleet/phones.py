@@ -14,6 +14,8 @@ import contextlib
 import io
 import json
 import logging
+import plistlib
+import re
 import time
 
 from packaging.version import Version
@@ -39,6 +41,22 @@ _shifted = zip('!@#$%^&*()_+{}|:"~<>?', "1234567890-=[]\\;'`,./", strict=True)
 CHARACTERS |= {c: (0xE1, *CHARACTERS[plain]) for c, plain in _shifted}
 CHARACTERS |= {c: (0xE2, *CHARACTERS[plain]) for c, plain in zip("ąćęłńóśźż", "acelnosxz", strict=True)}
 CHARACTERS |= {c.upper(): (0xE1, *CHARACTERS[c]) for c in "ąćęłńóśźż"}
+SETTINGS_APP = "com.apple.Preferences"
+ACTIONS = [
+    "tap",
+    "double_tap",
+    "long_press",
+    "swipe",
+    "touch",
+    "scroll",
+    "type",
+    "key",
+    "button",
+    "open_app",
+    "open_url",
+    "set_location",
+    "reset_location",
+]
 NO_TOUCH = "only shows its screen, opens apps and changes location. Touch and typing need WebDriverAgent"
 
 
@@ -50,6 +68,7 @@ class Phone:
     live_url = None  # set when the backend has a full live viewer of its own
     streams = False  # True when frames() delivers pictures by itself
     cameras = 1  # how many pictures can be taken at the same time
+    helper = ""  # WebDriverAgent is "running", "missing" or "broken"; "" where it is of no use
 
     def __init__(self, udid, live_port):
         self.udid, self.live_port = udid, live_port
@@ -104,6 +123,10 @@ class Phone:
 
     async def launch(self, bundle_id):
         raise NotImplementedError
+
+    async def open_url(self, url):
+        """Show a web page in Safari, or a page of Settings for "prefs:root=General"."""
+        raise ValueError("opening an address does not work on this phone, open the app instead")
 
     async def touch(self, phase, x, y):
         """One moment of a finger: "down", "move" or "up". Here the gesture is only done once it is known."""
@@ -162,6 +185,11 @@ class Phone:
             await self.button(a["button"])
         elif kind == "open_app":
             await self.launch(await self._bundle_id(str(a.get("app", ""))))
+        elif kind == "open_url":
+            url = str(a.get("url", "")).strip()
+            if not re.match(r"(https?://|prefs:)\S+$", url):
+                raise ValueError("url must start with https://, or prefs: for a page of Settings")
+            await self.open_url(url)
         elif kind == "set_location":
             place = [_number(a, "latitude", -90, 90), _number(a, "longitude", -180, 180)]
             await self.simulate_location(place)
@@ -170,7 +198,7 @@ class Phone:
             await self.simulate_location(None)
             self.location = None
         else:
-            raise ValueError(f"unknown action {kind!r}")
+            raise ValueError(f"unknown action {kind!r}, use one of {', '.join(ACTIONS)}")
 
     async def _photo(self, camera):
         """A screenshot from one of the connections of _cameras(). One that falls silent is not used again."""
@@ -312,6 +340,78 @@ async def _mount(provider):
             await asyncio.sleep(2)
 
 
+async def _find_agent(provider):
+    """The bundle id of an installed WebDriverAgent, or None."""
+    from pymobiledevice3.services.installation_proxy import InstallationProxyService
+
+    async with InstallationProxyService(provider) as proxy:
+        return next((b for b in await proxy.get_apps() if "WebDriverAgentRunner" in b), None)
+
+
+class Agent:
+    """WebDriverAgent running on a phone. Works as "async with", and .test ends when it does."""
+
+    MJPEG_PORT = 9100
+    # Enough to look smooth, small enough for twenty phones on one computer
+    VIDEO = {"mjpegServerFramerate": 25, "mjpegServerScreenshotQuality": 45, "mjpegScalingFactor": 60}
+
+    def __init__(self, provider, usb, runner):
+        """provider starts it, usb is the lockdown client that reaches its ports."""
+        from pymobiledevice3.services.wda import WdaServiceClient
+
+        self.provider, self.usb, self.runner = provider, usb, runner
+        self.client = WdaServiceClient(usb, timeout=20)
+
+    async def __aenter__(self):
+        from pymobiledevice3.services.dvt.testmanaged.xcuitest import TestConfig, XCUITestService
+
+        config = await TestConfig.create_for(self.provider, self.runner)
+        self.test = asyncio.create_task(XCUITestService(self.provider).run(config))
+        try:
+            await self._wait()
+            await self.new_session()
+        except BaseException:
+            await self.__aexit__()
+            raise
+        return self
+
+    async def __aexit__(self, *_):
+        self.test.cancel()
+        with contextlib.suppress(asyncio.CancelledError, Exception):
+            await self.test
+
+    async def _wait(self):
+        for _ in range(120):
+            if self.test.done():
+                await self.test  # raises what went wrong
+                raise ConnectionError("WebDriverAgent stopped right after starting")
+            try:
+                await self.client.get_status()
+                return
+            except Exception:
+                await asyncio.sleep(0.5)
+        raise TimeoutError("WebDriverAgent did not answer within a minute")
+
+    async def new_session(self):
+        await self.client.start_session()
+        size = await self.client.get_window_size()
+        self.size = size["width"], size["height"]
+        with contextlib.suppress(Exception):  # without it the video is only slower
+            await self.client._request_json(
+                "POST", f"/session/{self.client.session_id}/appium/settings", {"settings": self.VIDEO}
+            )
+
+    async def frames(self):
+        """Its MJPEG stream, split into JPEG frames."""
+        conn = await self.usb.create_service_connection(self.MJPEG_PORT)
+        async with conn:
+            await conn.sendall(b"GET / HTTP/1.1\r\nHost: localhost\r\n\r\n")
+            split = MjpegSplitter()
+            while chunk := await conn.recv_any(65536):
+                for frame in split.feed(chunk):
+                    yield frame
+
+
 async def _list_apps(provider):
     from pymobiledevice3.services.installation_proxy import InstallationProxyService
 
@@ -355,7 +455,12 @@ class DirectPhone(Phone):
                 self.awake_until = 0
                 self.broken = asyncio.get_running_loop().create_future()
                 self.status, self.detail = "ready", ""
-                await self._stay_connected()
+                video = asyncio.create_task(self._video())
+                try:
+                    await self._stay_connected()
+                finally:
+                    video.cancel()
+                    await asyncio.wait([video])
 
     async def act(self, a):
         locking = a.get("action") == "button" and a.get("button") == "lock"
@@ -364,6 +469,29 @@ class DirectPhone(Phone):
             await super().act(a)
         finally:
             self.awake_until = 0 if locking else time.monotonic() + 300
+
+    async def _video(self):
+        """With WebDriverAgent on the phone its video replaces the screenshots, which are slow for colourful
+        screens. Whatever goes wrong with it, the screenshots go on."""
+        from pymobiledevice3.lockdown import create_using_usbmux
+
+        try:
+            runner = await _find_agent(self.rsd)
+            self.helper = "broken" if runner else "missing"
+            if runner:
+                async with (
+                    await create_using_usbmux(serial=self.udid, connection_type="USB") as usb,
+                    Agent(self.rsd, usb, runner) as self.agent,
+                ):
+                    self.streams, self.helper = True, "running"
+                    await self.agent.test
+        except Exception as e:
+            log.warning("no video from WebDriverAgent: %r", e)
+        finally:
+            self.streams = False
+
+    def frames(self):
+        return self.agent.frames()
 
     async def _stay_connected(self):
         """Keep a phone in use lit, and raise as soon as it is gone or a service of it died."""
@@ -473,10 +601,35 @@ class DirectPhone(Phone):
                 await asyncio.sleep(0.06)
 
     async def launch(self, bundle_id):
+        if bundle_id == SETTINGS_APP:  # at its first page, not where somebody left it
+            return await self.open_url("prefs:root=ROOT")
+        await self._launch(bundle_id)
+
+    async def open_url(self, url):
+        await self._launch(SETTINGS_APP if url.startswith("prefs:") else "com.apple.mobilesafari", url)
+
+    async def _launch(self, bundle_id, url=None):
+        """As pymobiledevice3's launch_application, which cannot pass an address."""
         from pymobiledevice3.remote.core_device.app_service import AppServiceService
 
+        options = {
+            "arguments": [],
+            "environmentVariables": {},
+            "standardIOUsesPseudoterminals": True,
+            "startStopped": False,
+            "terminateExisting": bundle_id == SETTINGS_APP and bool(url),
+            "user": {"shortName": "mobile"},
+            "platformSpecificOptions": plistlib.dumps({}),
+        }
+        if url:
+            options["payloadURL"] = {"relative": url}
+        request = {
+            "applicationSpecifier": {"bundleIdentifier": {"_0": bundle_id}},
+            "options": options,
+            "standardIOIdentifiers": {},
+        }
         async with AppServiceService(self.rsd) as service:
-            await service.launch_application(bundle_id, kill_existing=False)
+            await service.invoke("com.apple.coredevice.feature.launchapplication", request)
 
 
 class NativePhone(DirectPhone):
@@ -586,8 +739,6 @@ class NativePhone(DirectPhone):
 
 
 class WdaPhone(Phone):
-    MJPEG_PORT = 9100
-
     wda = None  # stays None without WebDriverAgent: the phone can then be watched, but not touched
 
     async def run(self):
@@ -600,55 +751,32 @@ class WdaPhone(Phone):
             await self._serve(self.lockdown)
 
     async def _serve(self, provider):
-        from pymobiledevice3.services.dvt.testmanaged.xcuitest import TestConfig, XCUITestService
-        from pymobiledevice3.services.installation_proxy import InstallationProxyService
-        from pymobiledevice3.services.wda import WdaServiceClient
-
-        async with InstallationProxyService(self.lockdown) as proxy:
-            runner = next((b for b in await proxy.get_apps() if "WebDriverAgentRunner" in b), None)
-        if not runner:
-            await self._watch_only(provider)
-            return
-        self.detail = "Starting WebDriverAgent"
-        test = asyncio.create_task(XCUITestService(provider).run(await TestConfig.create_for(provider, runner)))
-        self.wda = WdaServiceClient(self.lockdown, timeout=20)
-        try:
-            await self._wait_for_wda(test)
-            await self._new_session()
-            self.streams = True
-            self.status, self.detail = "ready", ""
-            await test
-        finally:
-            test.cancel()
-            with contextlib.suppress(asyncio.CancelledError, Exception):
-                await test
+        runner = await _find_agent(self.lockdown)
+        self.helper = "broken" if runner else "missing"
+        if runner:
+            self.detail = "Starting WebDriverAgent"
+            try:
+                async with Agent(provider, self.lockdown, runner) as self.agent:
+                    self.wda, self.streams, self.helper = self.agent.client, True, "running"
+                    self.status, self.detail = "ready", ""
+                    await self.agent.test
+                    return
+            except Exception as e:
+                if self.wda:  # it worked until now, so connect anew
+                    raise
+                log.warning("WebDriverAgent does not start: %r", e)
+        await self._watch_only(provider)
 
     async def _watch_only(self, provider):
         from pymobiledevice3.services.dvt.instruments.dvt_provider import DvtProvider
         from pymobiledevice3.services.dvt.instruments.process_control import ProcessControl
 
         async with DvtProvider(provider) as dvt, ProcessControl(dvt) as self.starter, _cameras(self, provider, 3):
-            self.status, self.detail = "ready", f"iOS {self.ios} {NO_TOUCH}"
+            broken = ", and the one on this phone does not start" if self.helper == "broken" else ""
+            self.status, self.detail = "ready", f"iOS {self.ios} {NO_TOUCH}{broken}"
             while True:
                 await asyncio.sleep(5)
                 await asyncio.wait_for(self.image(), 15)  # raises when the phone is gone
-
-    async def _wait_for_wda(self, test):
-        for _ in range(120):
-            if test.done():
-                await test  # raises what went wrong
-                raise ConnectionError("WebDriverAgent stopped right after starting")
-            try:
-                await self.wda.get_status()
-                return
-            except Exception:
-                await asyncio.sleep(0.5)
-        raise TimeoutError("WebDriverAgent did not answer within a minute")
-
-    async def _new_session(self):
-        await self.wda.start_session()
-        size = await self.wda.get_window_size()
-        self.size = size["width"], size["height"]
 
     def _need_wda(self):
         if self.wda is None:
@@ -665,7 +793,7 @@ class WdaPhone(Phone):
             except WdaError as e:
                 if attempt == 2 or "session" not in str(e).lower():
                     raise
-                await self._new_session()
+                await self.agent.new_session()
 
     async def image(self, camera=0):
         if self.wda is None:
@@ -677,7 +805,7 @@ class WdaPhone(Phone):
 
     async def drag(self, x1, y1, x2, y2, seconds):
         self._need_wda()
-        w, h = self.size
+        w, h = self.agent.size
 
         def move(x, y, ms):
             return {"type": "pointerMove", "duration": ms, "x": round(x * w, 1), "y": round(y * h, 1)}
@@ -719,15 +847,11 @@ class WdaPhone(Phone):
             return
         await self._call("/wda/apps/launch", {"bundleId": bundle_id})
 
-    async def frames(self):
-        """WebDriverAgent's own MJPEG stream, split into JPEG frames."""
-        conn = await self.lockdown.create_service_connection(self.MJPEG_PORT)
-        async with conn:
-            await conn.sendall(b"GET / HTTP/1.1\r\nHost: localhost\r\n\r\n")
-            split = MjpegSplitter()
-            while chunk := await conn.recv_any(65536):
-                for frame in split.feed(chunk):
-                    yield frame
+    async def open_url(self, url):
+        await self._call("/url", {"url": url})
+
+    def frames(self):
+        return self.agent.frames()
 
 
 class MjpegSplitter:
