@@ -188,8 +188,10 @@ class Phone:
             await self.launch(await self._bundle_id(str(a.get("app", ""))))
         elif kind == "open_url":
             url = str(a.get("url", "")).strip()
-            if not re.match(r"(https?://|prefs:)\S+$", url):
-                raise ValueError("url must start with https://, or prefs: for a page of Settings")
+            if not re.match(r"(https?://|prefs:|maps:)\S+$", url):
+                raise ValueError(
+                    "url must start with https://, prefs: for a page of Settings, or maps: for the Maps app"
+                )
             await self.open_url(url)
         elif kind == "set_location":
             place = [_number(a, "latitude", -90, 90), _number(a, "longitude", -180, 180)]
@@ -637,7 +639,8 @@ class DirectPhone(Phone):
         await self._launch(bundle_id)
 
     async def open_url(self, url):
-        await self._launch(SETTINGS_APP if url.startswith("prefs:") else "com.apple.mobilesafari", url)
+        apps = {"prefs": SETTINGS_APP, "maps": "com.apple.Maps"}
+        await self._launch(apps.get(url.split(":")[0], "com.apple.mobilesafari"), url)
 
     async def _launch(self, bundle_id, url=None):
         """As pymobiledevice3's launch_application, which cannot pass an address."""

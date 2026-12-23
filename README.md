@@ -13,12 +13,15 @@ Gemini, any OpenAI-compatible service, and local models through Ollama or LM Stu
   each step with its reason.
 - **Stay in charge.** Pause, stop one phone or stop them all. Touch the live picture to take over. By default the AI
   asks you before steps it considers risky, such as sending, buying or deleting.
-- **Logins.** Save them per phone. The program types them when the AI asks for one by name, so the AI never sees a password.
+- **Logins.** Save them per phone. The program types them when the AI asks for one by name. If a password lands in a field
+  that shows it, the program deletes it again before the AI looks.
 - **Location.** Set a simulated GPS position on the selected phones, and return to the real one.
 - **Any model.** Different tasks can use different providers. The *Test* button checks whether a model can really see a
   screen and hit a button, which many small models cannot.
 - **Your own programs.** Save tasks to reuse, or drive the phones from a script: [examples/own_script.py](examples/own_script.py).
-  The panel's *Guide* tab explains it all.
+  Everything is listed in [docs/api.md](docs/api.md).
+- **What does somebody standing there see?** [examples/local_ranking.py](examples/local_ranking.py) puts the phones at places
+  you name, searches in Maps and saves the order of the results with screenshots. Without AI.
 - **Also for Claude Code and other MCP clients**, which can use the phones directly.
 
 > **Status: early.** Confirmed on a real iPhone 11 with iOS 17.6.1: the live picture, touch, typing, opening apps,
@@ -26,35 +29,40 @@ Gemini, any OpenAI-compatible service, and local models through Ollama or LM Stu
 > and controlled at once, 20 only as simulated phones. On an iPhone 8 with iOS 16.7.11 the picture and opening apps are confirmed, touch through WebDriverAgent is
 > not. **iOS 18 and newer have not been tried on a real device yet.** Reports are welcome.
 
-## Start
+## Start on Windows
 
-You need [uv](https://docs.astral.sh/uv/). On Windows also iTunes **from
-[apple.com](https://www.apple.com/itunes/download/win64)**, not from the Microsoft Store, because it brings the USB driver. On
-Linux you need `usbmuxd`.
+1. Download [**iPhone-Fleet.bat**](https://github.com/STTAanley/iphone-fleet/releases/latest/download/iPhone-Fleet.bat) and
+   double-click it. If Windows warns about an unknown file, choose *More info > Run anyway*. The first time it installs
+   what is missing, including Apple's USB driver, which takes a few minutes. After that it starts in seconds.
+2. The panel opens in your browser. Click *Add a model*. The first choice is a free one that runs on your own computer;
+   it needs a graphics card with at least 6 GB of memory. Or use a Claude or ChatGPT plan you already have.
+3. Plug in an iPhone, unlock it and tap *Trust*. When the panel asks for Developer Mode, let it turn that on.
+4. In *Settings > Phones* click *Prepare the phones for work*. That keeps them awake and makes the picture smoother.
+5. Write what they should do, for example *Open the App Store and tell me the rating of Glovo*.
 
-```
-uv tool install git+https://github.com/STTAanley/iphone-fleet
-iphone-fleet
-```
+No iPhone at hand? Open a command line where the file is and run `iPhone-Fleet.bat --demo 5` to practise with five drawn
+phones. They have Notes, Settings and Messages. Real phones are left alone then. For AI tasks you still need a model.
 
-The panel opens at http://127.0.0.1:8787. To look around without a phone, run `iphone-fleet --demo 20`.
-From a copy of this repository on Windows, double-click `start-windows.bat`.
+`iPhone-Fleet.bat update` gets the newest version. To stop, use *Settings > Close the program*. To remove it,
+run `uv tool uninstall iphone-fleet`.
 
-1. Plug in an iPhone, unlock it and tap *Trust*.
-2. When the panel asks for Developer Mode, click the phone and let the panel turn it on, or allow it once for all phones
-   in Settings. A phone with a passcode has to
-   be set by hand: Settings > Privacy & Security > Developer Mode.
-3. Set Auto-Lock to *Never*, because a locked phone cannot be operated.
-4. Add an AI provider, select phones, write a task.
+**macOS and Linux:** install [uv](https://docs.astral.sh/uv/), on Linux also `usbmuxd`, then run
+`uv tool install git+https://github.com/STTAanley/iphone-fleet` and `iphone-fleet`. Less has been tried there.
+
+Useful options: `--demo N`, `--port 9000`, `--no-browser`. The variable `IPHONE_FLEET_HOME` moves the folder with the
+settings, so that two copies do not share them.
+
+## Which iPhone can do what
 
 | iOS | How it is controlled | Installed on the phone |
 | --- | --- | --- |
 | 27 and newer | Apple's own screen mirroring channel | nothing |
 | 17.4 to 26 | Apple's developer services | nothing |
-| 15 and 16 | WebDriverAgent | [a helper app, once](docs/webdriveragent.md) |
+| 15 and 16 | WebDriverAgent | [a helper app](docs/webdriveragent.md), installed by itself once you enter the key of a paid Apple Developer account |
 
-On iOS 17.4 to 26 the picture reaches about 9 frames per second on the phone you touch, less while many move at once,
-because a USB 2 controller carries only about 35 MB/s. iOS 27 streams video.
+**A slow picture?** Up to iOS 26 the phone sends screenshots, and packing a colourful one takes it long. On an iPhone 11 a
+plain black wallpaper raised the home screen from 6 to 18 pictures per second. *Prepare the phones for work* sets one. The
+helper app sends video instead, and so does iOS 27.
 
 On iOS 15 and 16 the picture, opening apps and location work without the helper app. Touch and typing need it.
 
@@ -68,10 +76,17 @@ controller. Each phone takes about 100 MB of memory on the computer.
 | ChatGPT plan | [Codex CLI](https://github.com/openai/codex), signed in with `codex login` |
 | Claude plan | [Claude Code](https://claude.com/claude-code), signed in |
 | OpenAI, Anthropic, Gemini, OpenRouter | an API key |
-| Ollama, LM Studio | a model that can see images |
+| Ollama | nothing, one click sets it up. Best with a graphics card with 8 GB of memory |
+| LM Studio | a model that can see images |
 
-Tried for real so far: the Claude plan, and Ollama's connection. The OpenAI-compatible interface also passes tests
+Tried for real so far: the Claude plan and Ollama. The OpenAI-compatible interface also passes tests
 against a stand-in server. The ChatGPT plan and the Anthropic API have not been tried yet.
+
+The one-click model is [Qwen3.5 4B without refusals](https://ollama.com/huihui_ai/qwen3.5-abliterated), 3.3 GB. On an RTX
+4060 Ti it needs about 2 seconds per step and finishes short, clear tasks such as reading a setting, a rating in the App
+Store or an address in Maps. It gets lost in longer ones and in apps without texts, such as the Calculator. If you want
+a model that refuses harmful requests, use `qwen3.5:4b` in *Settings > Ollama*. To help small models, the program reads the
+texts on each screenshot itself, on Windows only.
 
 Every step sends one screenshot. Local models keep it on your computer, all the others get to see what is on the phone.
 
@@ -95,8 +110,8 @@ decides what to touch, so the panel's approvals do not apply to it.
 
 - The panel listens on this computer only and refuses requests that come from other web sites. It has no password, so do
   not put it behind a public address.
-- *Ask me first: before risky steps* relies on the model to say which steps are risky. When it matters, choose *before
-  every step*.
+- *Asks about risk* relies on the model to say which steps are risky. When it matters, choose *Asks every step*, above all
+  with a model without refusals.
 - Text on a phone's screen can try to mislead an AI. It is told to ignore such instructions, but that is not a guarantee.
 - Use it on phones you own or may operate, and within the rules of the apps you automate.
 

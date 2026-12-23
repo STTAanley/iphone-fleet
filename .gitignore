@@ -8,3 +8,7 @@ dist/
 *.mobileprovision
 *.ipa
 .claude/
+
+# The owner's own plans, not part of the program
+biznes/
+ranking */

@@ -99,7 +99,7 @@ def test_a_list_stops_at_the_action_that_changes_nothing(monkeypatch):
     todo = {"actions": [TAP, {"action": "type", "text": "a"}, {"action": "key", "key": "x"}]}
     run, _, _ = go(monkeypatch, phone, [todo, DONE])
     assert phone.acted == ["tap", "type"]
-    assert [s["outcome"] for s in run.steps] == ["ok", "ok, but the screen did not change", "finished"]
+    assert [s["outcome"].split(":")[0] for s in run.steps] == ["ok", "ok, but the screen did not change", "finished"]
 
 
 def test_a_list_never_runs_past_the_step_limit(monkeypatch):

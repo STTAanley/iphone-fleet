@@ -14,12 +14,14 @@ ChatGPT, Claude, Gemini, każdą usługą zgodną z OpenAI oraz z modelami lokal
 - **Ty decydujesz.** Możesz wstrzymać zadanie, zatrzymać jeden telefon albo wszystkie. Klikając w obraz na żywo,
   przejmujesz sterowanie. Domyślnie AI pyta o zgodę przed krokami, które uzna za ryzykowne, np. wysłaniem, zakupem
   lub usunięciem.
-- **Loginy.** Zapisujesz je osobno dla każdego telefonu. Wpisuje je program, gdy AI poprosi o nie po nazwie, więc AI nigdy
-  nie widzi hasła.
+- **Loginy.** Zapisujesz je osobno dla każdego telefonu. Wpisuje je program, gdy AI poprosi o nie po nazwie. Jeśli hasło trafi
+  w pole, które je pokazuje, program usuwa je, zanim AI spojrzy na ekran.
 - **Lokalizacja.** Na zaznaczonych telefonach ustawisz symulowaną pozycję GPS i wrócisz do prawdziwej.
 - **Dowolny model.** Różne zadania mogą używać różnych dostawców. Przycisk *Sprawdź* pokazuje, czy model naprawdę widzi
   ekran i trafia w przycisk, bo wiele małych modeli tego nie potrafi.
-- **Własne programy.** Zapisuj gotowe zadania albo steruj telefonami ze skryptu: [examples/own_script.py](examples/own_script.py).
+- **Własne programy.** Zapisuj gotowe zadania albo steruj telefonami ze skryptu: [examples/own_script.py](examples/own_script.py), [pełny opis](docs/api.md).
+- **Co widzi ktoś, kto tam stoi?** [examples/local_ranking.py](examples/local_ranking.py) ustawia telefony w podanych miejscach,
+  szuka w Mapach i zapisuje kolejność wyników ze zrzutami ekranu. Bez AI.
 - **Także dla Claude Code i innych klientów MCP**, które mogą same obsługiwać telefony.
 
 > **Stan: wczesna wersja.** Potwierdzone na prawdziwym iPhonie 11 z iOS 17.6.1: obraz na żywo, dotyk, pisanie,
@@ -28,35 +30,41 @@ ChatGPT, Claude, Gemini, każdą usługą zgodną z OpenAI oraz z modelami lokal
 > aplikacji, a dotyku przez WebDriverAgent jeszcze nie. **iOS 18 i nowsze nie były jeszcze sprawdzone na prawdziwym
 > urządzeniu.**
 
-## Start
+## Start na Windowsie
 
-Potrzebujesz [uv](https://docs.astral.sh/uv/). Na Windowsie także iTunes **ze strony
-[apple.com](https://www.apple.com/itunes/download/win64)**, a nie ze sklepu Microsoft, bo zawiera sterownik USB. Na Linuksie
-potrzebny jest `usbmuxd`.
+1. Pobierz [**iPhone-Fleet.bat**](https://github.com/STTAanley/iphone-fleet/releases/latest/download/iPhone-Fleet.bat) i
+   kliknij go dwa razy. Jeśli Windows ostrzeże przed nieznanym plikiem, wybierz *Więcej informacji > Uruchom mimo to*. Za
+   pierwszym razem doinstaluje to, czego brakuje, także sterownik USB od Apple. Trwa to kilka minut, potem sekundy.
+2. Panel otworzy się w przeglądarce. Kliknij *Dodaj model*. Pierwszy na liście jest darmowy i działa na Twoim komputerze;
+   potrzebuje karty graficznej z co najmniej 6 GB pamięci. Możesz też użyć planu Claude albo ChatGPT, który już masz.
+3. Podłącz iPhone'a, odblokuj go i stuknij *Zaufaj*. Gdy panel poprosi o tryb dewelopera, pozwól mu go włączyć.
+4. W *Ustawienia > Telefony* kliknij *Przygotuj telefony do pracy*. Nie będą zasypiać, a obraz będzie płynniejszy.
+5. Napisz, co mają zrobić, na przykład *Otwórz App Store i podaj ocenę aplikacji Glovo*.
 
-```
-uv tool install git+https://github.com/STTAanley/iphone-fleet
-iphone-fleet
-```
+Nie masz iPhone'a pod ręką? Otwórz wiersz poleceń w folderze z plikiem i uruchom `iPhone-Fleet.bat --demo 5`, żeby poćwiczyć na
+pięciu narysowanych telefonach. Mają Notatki, Ustawienia i Wiadomości. Prawdziwych telefonów program wtedy nie rusza. Do
+zadań AI nadal potrzebujesz modelu.
 
-Panel otworzy się pod adresem http://127.0.0.1:8787, a wszystko wyjaśnia w nim zakładka *Instrukcja*. Mając kopię
-repozytorium na Windowsie, wystarczy kliknąć dwa razy `start-windows.bat`. Żeby go obejrzeć bez telefonu, uruchom `iphone-fleet --demo 20`.
+`iPhone-Fleet.bat update` pobiera najnowszą wersję. Program zamkniesz przez *Ustawienia > Zamknij program*. Usuniesz go
+poleceniem `uv tool uninstall iphone-fleet`.
 
-1. Podłącz iPhone'a, odblokuj go i stuknij *Zaufaj*.
-2. Gdy panel poprosi o tryb dewelopera, kliknij telefon i pozwól panelowi go włączyć albo zezwól na to raz dla wszystkich
-   w Ustawieniach. Na telefonie z kodem blokady trzeba
-   to zrobić ręcznie: Ustawienia > Prywatność i ochrona > Tryb dewelopera.
-3. Ustaw autoblokadę na *Nigdy*, bo zablokowanego telefonu nie da się obsługiwać.
-4. Dodaj dostawcę AI, zaznacz telefony i wpisz zadanie.
+**macOS i Linux:** zainstaluj [uv](https://docs.astral.sh/uv/), na Linuksie także `usbmuxd`, a potem uruchom
+`uv tool install git+https://github.com/STTAanley/iphone-fleet` i `iphone-fleet`. Tam sprawdzono mniej.
+
+Przydatne opcje: `--demo N`, `--port 9000`, `--no-browser`. Zmienna `IPHONE_FLEET_HOME` przenosi folder z ustawieniami, żeby dwie
+kopie programu ich nie dzieliły.
+
+## Który iPhone co potrafi
 
 | iOS | Sposób sterowania | Co trzeba zainstalować na telefonie |
 | --- | --- | --- |
 | 27 i nowsze | kanał Apple do udostępniania ekranu | nic |
 | 17.4 do 26 | usługi deweloperskie Apple | nic |
-| 15 i 16 | WebDriverAgent | [aplikację pomocniczą, jednorazowo](docs/webdriveragent.md) |
+| 15 i 16 (iPhone 7, 8, X) | WebDriverAgent | [aplikację pomocniczą](docs/webdriveragent.md). Program instaluje ją sam, gdy raz podasz klucz płatnego konta Apple Developer (99 USD rocznie, do 100 telefonów) |
 
-Na iOS 17.4 do 26 obraz telefonu, którego dotykasz, ma ok. 9 klatek na sekundę, a gdy naraz porusza się wiele, mniej, bo
-jeden kontroler USB 2 przenosi tylko ok. 35 MB/s. iOS 27 przesyła wideo.
+**Obraz się przycina?** Do iOS 26 telefon wysyła zrzuty ekranu, a kolorowy zrzut długo pakuje. Na iPhonie 11 gładka czarna
+tapeta podniosła płynność ekranu głównego z 6 do 18 klatek na sekundę. Ustawia ją *Przygotuj telefony do pracy*. Aplikacja
+pomocnicza oraz iOS 27 wysyłają wideo.
 
 Na iOS 15 i 16 obraz, otwieranie aplikacji i lokalizacja działają bez aplikacji pomocniczej. Wymagają jej dotyk i pisanie.
 
@@ -70,11 +78,17 @@ następny hub do innego kontrolera USB. Każdy telefon zajmuje na komputerze oko
 | Plan ChatGPT | [Codex CLI](https://github.com/openai/codex) po zalogowaniu przez `codex login` |
 | Plan Claude | [Claude Code](https://claude.com/claude-code) po zalogowaniu |
 | OpenAI, Anthropic, Gemini, OpenRouter | klucz API |
-| Ollama, LM Studio | model, który widzi obrazy |
+| Ollama | nic, wystarczy jedno kliknięcie. Najlepiej z kartą graficzną 8 GB |
+| LM Studio | model, który widzi obrazy |
 
-Naprawdę sprawdzone do tej pory: plan Claude i połączenie z Ollamą. Interfejs zgodny z OpenAI przechodzi też testy z
+Naprawdę sprawdzone do tej pory: plan Claude i Ollama. Interfejs zgodny z OpenAI przechodzi też testy z
 atrapą serwera. Plan ChatGPT i Anthropic API nie były jeszcze sprawdzone.
-Wybór modelu lokalnego na kartę 8 GB opisują [modele bez ograniczeń](docs/modele-bez-ograniczen.md).
+
+Model włączany jednym kliknięciem to [Qwen3.5 4B bez odmów](docs/modele-bez-ograniczen.md), 3,3 GB. Na karcie RTX 4060 Ti
+potrzebuje ok. 2 sekund na krok i kończy krótkie, konkretne zadania: odczytanie ustawienia, oceny w App Store albo adresu w
+Mapach. Gubi się w dłuższych i w aplikacjach bez napisów, takich jak Kalkulator. Jeśli wolisz model, który odmawia
+szkodliwych poleceń, wpisz `qwen3.5:4b` w *Ustawienia > Ollama*. Żeby pomóc małym modelom, program sam odczytuje napisy z
+każdego zrzutu, ale tylko na Windowsie.
 
 Każdy krok wysyła jeden zrzut ekranu. Przy modelach lokalnych zostaje on na Twoim komputerze, wszyscy pozostali dostawcy
 widzą to, co jest na telefonie.
@@ -97,8 +111,8 @@ Przy narzędziu `act` klient sam decyduje, czego dotknąć, więc zgody z panelu
 ## Bezpieczeństwo
 
 - Panel działa tylko na tym komputerze i odrzuca żądania z innych stron. Nie ma hasła, więc nie wystawiaj go publicznie.
-- Opcja *Pytaj mnie przed ryzykownym krokiem* polega na tym, że model sam oceni, co jest ryzykowne. Gdy to ważne, wybierz
-  *przed każdym krokiem*.
+- *Pyta o ryzyko* polega na tym, że model sam oceni, co jest ryzykowne. Gdy to ważne, zwłaszcza przy modelu bez odmów,
+  wybierz *Pyta o każdy krok*.
 - Tekst na ekranie telefonu może próbować zwieść AI. Ma ono ignorować takie polecenia, ale nie jest to gwarancja.
 - Używaj na telefonach, które są Twoje lub którymi możesz zarządzać, i zgodnie z regulaminami aplikacji.
 

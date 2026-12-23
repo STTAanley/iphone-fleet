@@ -6,6 +6,8 @@ setlocal
 title iPhone Fleet
 if "%FLEET_SOURCE%"=="" set "FLEET_SOURCE=https://github.com/STTAanley/iphone-fleet/archive/refs/heads/main.zip"
 set "UV_HTTP_RETRIES=15"
+set "UV_HTTP_TIMEOUT=30"
+set "UV_CONCURRENT_DOWNLOADS=8"
 set "PATH=%USERPROFILE%\.local\bin;%PATH%"
 
 where uv >nul 2>nul
