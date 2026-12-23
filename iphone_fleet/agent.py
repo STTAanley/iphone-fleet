@@ -503,7 +503,7 @@ async def check(provider):
     draw.text((430, 930), "Install", fill="white", font_size=36, anchor="mm")
     out = io.BytesIO()
     img.save(out, "JPEG", quality=85)
-    text = "Task: tap the Install button.\n\nInstalled apps: unknown\n\nDone so far:\nnothing yet\n\nThe next step?"
+    text = "Task: tap the Install button, with the action \"tap\" and its x and y, not with tap_text.\n\nInstalled apps: unknown\n\nDone so far:\nnothing yet\n\nThe next step?"
     hits, answer = [], ""
     for coords in dict.fromkeys([provider["coords"], *COORDS]):  # the chosen style first, then the other one
         system = SYSTEM % COORDS[coords].format(w=size[0], h=size[1])
