@@ -20,8 +20,9 @@ Gemini, any OpenAI-compatible service, and local models through Ollama or LM Stu
   screen and hit a button, which many small models cannot.
 - **Your own programs.** Save tasks to reuse, or drive the phones from a script: [examples/own_script.py](examples/own_script.py).
   Everything is listed in [docs/api.md](docs/api.md).
-- **What does somebody standing there see?** [examples/local_ranking.py](examples/local_ranking.py) puts the phones at places
-  you name, searches in Maps and saves the order of the results with screenshots. Without AI.
+- **What does somebody standing there see?** *Who is first* puts the phones at places you name, searches in Apple Maps and
+  saves the order of the results as a table, with screenshots as proof. Without AI, about 15 seconds per place. Google Maps
+  is not supported.
 - **Also for Claude Code and other MCP clients**, which can use the phones directly.
 
 > **Status: early.** Confirmed on a real iPhone 11 with iOS 17.6.1: the live picture, touch, typing, opening apps,
@@ -79,7 +80,7 @@ controller. Each phone takes about 100 MB of memory on the computer.
 | Ollama | nothing, one click sets it up. Best with a graphics card with 8 GB of memory |
 | LM Studio | a model that can see images |
 
-Tried for real so far: the Claude plan and Ollama. The OpenAI-compatible interface also passes tests
+Tried for real so far: the Claude plan, which did every task it was given on a real phone, and Ollama, which did not. The OpenAI-compatible interface also passes tests
 against a stand-in server. The ChatGPT plan and the Anthropic API have not been tried yet.
 
 The one-click model is [Qwen3.5 4B without refusals](https://ollama.com/huihui_ai/qwen3.5-abliterated), 3.3 GB. On an RTX

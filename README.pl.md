@@ -20,8 +20,9 @@ ChatGPT, Claude, Gemini, każdą usługą zgodną z OpenAI oraz z modelami lokal
 - **Dowolny model.** Różne zadania mogą używać różnych dostawców. Przycisk *Sprawdź* pokazuje, czy model naprawdę widzi
   ekran i trafia w przycisk, bo wiele małych modeli tego nie potrafi.
 - **Własne programy.** Zapisuj gotowe zadania albo steruj telefonami ze skryptu: [examples/own_script.py](examples/own_script.py), [pełny opis](docs/api.md).
-- **Co widzi ktoś, kto tam stoi?** [examples/local_ranking.py](examples/local_ranking.py) ustawia telefony w podanych miejscach,
-  szuka w Mapach i zapisuje kolejność wyników ze zrzutami ekranu. Bez AI.
+- **Co widzi ktoś, kto tam stoi?** *Kto wyżej* ustawia telefony w podanych miejscach, szuka w Mapach Apple i
+  zapisuje kolejność wyników w arkuszu, ze zrzutami ekranu jako dowodem. Bez AI, ok. 15 sekund na miejsce. Map Google nie
+  obsługuje.
 - **Także dla Claude Code i innych klientów MCP**, które mogą same obsługiwać telefony.
 
 > **Stan: wczesna wersja.** Potwierdzone na prawdziwym iPhonie 11 z iOS 17.6.1: obraz na żywo, dotyk, pisanie,
@@ -81,7 +82,7 @@ następny hub do innego kontrolera USB. Każdy telefon zajmuje na komputerze oko
 | Ollama | nic, wystarczy jedno kliknięcie. Najlepiej z kartą graficzną 8 GB |
 | LM Studio | model, który widzi obrazy |
 
-Naprawdę sprawdzone do tej pory: plan Claude i Ollama. Interfejs zgodny z OpenAI przechodzi też testy z
+Naprawdę sprawdzone do tej pory: plan Claude, który na prawdziwym telefonie zrobił każde zlecone zadanie, i Ollama, która nie zrobiła wszystkich. Interfejs zgodny z OpenAI przechodzi też testy z
 atrapą serwera. Plan ChatGPT i Anthropic API nie były jeszcze sprawdzone.
 
 Model włączany jednym kliknięciem to [Qwen3.5 4B bez odmów](docs/modele-bez-ograniczen.md), 3,3 GB. Na karcie RTX 4060 Ti

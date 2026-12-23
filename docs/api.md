@@ -61,6 +61,11 @@ returns a list of runs, one per phone. `"provider"` picks one of `providers` by 
 `status` goes from `queued` to `running` and ends as `done`, `failed` or `stopped`. In between it can be `paused`, or
 `waiting` when `question` holds something for you. A phone that is busy queues the next task.
 
+## Rankings
+
+`POST /ranking` with `{"udids": [...], "phrase": "pizzeria", "places": [["Rynek", 50.0617, 19.9373]]}` starts one. `ranking` in
+`GET /state` shows how far it is, with all `rows`. `GET /ranking/table` returns them as CSV.
+
 ## Errors
 
 A wrong request gets a 4xx answer with `{"detail": "what was wrong"}`. In Python, `urlopen` hides that text unless you
