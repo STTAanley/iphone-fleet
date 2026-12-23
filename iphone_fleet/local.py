@@ -19,10 +19,18 @@ TRIES = 60  # a download goes on where it broke off, so on a bad line it only ne
 class LocalModel:
     def __init__(self, url=URL):
         self.url, self.step, self.percent, self.error, self.job = url, "", 0, "", None
+        self.installer = None
 
     def view(self):
         busy = bool(self.job and not self.job.done())
         return {"model": MODEL, "busy": busy, "step": self.step, "percent": self.percent, "error": self.error}
+
+    def stop(self):
+        """The program closes. An installation that has begun would otherwise hold it open."""
+        if self.job:
+            self.job.cancel()
+        if self.installer:
+            self.installer.kill()
 
     def start(self, ready):
         """Set it up in the background, then call ready(provider)."""
@@ -55,7 +63,11 @@ class LocalModel:
             self.step = "install"
             command = "winget install --exact --id Ollama.Ollama --silent"
             command += " --accept-package-agreements --accept-source-agreements"
-            await asyncio.to_thread(subprocess.run, command.split(), capture_output=True, timeout=1800)
+            hidden = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            self.installer = subprocess.Popen(  # noqa: ASYNC220 - waited for in a thread
+                command.split(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=hidden
+            )
+            await asyncio.to_thread(self.installer.wait)
             path = _find()
         if not path:
             raise RuntimeError("Install Ollama from ollama.com, then click again")
@@ -72,7 +84,7 @@ class LocalModel:
         raise RuntimeError("Ollama does not start. Open it once by hand, then click again")
 
     async def _download(self):
-        self.step = "download"
+        self.step, errors = "download", []
         for attempt in range(TRIES):
             try:
                 async with (
@@ -86,9 +98,12 @@ class LocalModel:
                         if news.get("total", 0) > 50_000_000:  # the model itself, not its small companions
                             self.percent = int(100 * news.get("completed", 0) / news["total"])
                         if news.get("error"):
+                            errors.append(news["error"])
                             log.info("download: %s", news["error"])
             except (httpx.HTTPError, ValueError) as e:
                 log.info("download, attempt %d: %r", attempt, e)
+            if len(errors) >= 5 and len(set(errors[-5:])) == 1:  # a full disk does not get better by trying
+                raise RuntimeError(f"Ollama says: {errors[-1]}"[:300])
             await asyncio.sleep(2)
         raise RuntimeError("The download keeps breaking off, check the internet and click again")
 

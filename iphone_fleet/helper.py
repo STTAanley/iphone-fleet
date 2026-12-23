@@ -6,6 +6,7 @@ The talking to Apple and the signing is done by go-ios, https://github.com/danie
 """
 
 import asyncio
+import base64
 import contextlib
 import datetime
 import hashlib
@@ -15,12 +16,11 @@ import logging
 import plistlib
 import re
 import secrets
+import shutil
 import subprocess
 import sys
-import tempfile
 import time
 import zipfile
-from pathlib import Path
 
 import httpx
 
@@ -60,8 +60,8 @@ def check_key(body, old=None):
     return {"key_id": key_id, "issuer_id": issuer, "private_key": seal(private)}
 
 
-async def ask_apple(key, transport=None):
-    """Check the key with Apple before anything is installed. Returns how many iPhones are registered."""
+async def ask_apple(key, what="devices", transport=None):
+    """Everything of one kind in the Apple account, which also shows whether the key is right."""
     import jwt
 
     now = int(time.time())
@@ -74,7 +74,7 @@ async def ask_apple(key, transport=None):
         for attempt in range(4):
             try:
                 r = await http.get(
-                    APPLE + "/v1/devices", params={"limit": 200}, headers={"Authorization": f"Bearer {token}"}
+                    f"{APPLE}/v1/{what}", params={"limit": 200}, headers={"Authorization": f"Bearer {token}"}
                 )
                 break
             except httpx.TransportError as e:
@@ -85,7 +85,24 @@ async def ask_apple(key, transport=None):
         raise HelperError("Apple refused the key. Check the Key ID, the Issuer ID and the .p8 file")
     if r.status_code >= 400:
         raise HelperError(f"Apple answered: {_apple_says(r)}")
-    return len(r.json()["data"])
+    return r.json()["data"]
+
+
+async def _certificate_id(key, cert, password):
+    """Apple's id of the certificate in our file, or None when it is gone, revoked or over."""
+    from cryptography.hazmat.primitives.serialization import Encoding, pkcs12
+
+    try:
+        mine = pkcs12.load_key_and_certificates(cert.read_bytes(), password.encode())[1]
+    except (OSError, ValueError):
+        return None
+    if mine.not_valid_after_utc < datetime.datetime.now(datetime.UTC):
+        return None
+    der = mine.public_bytes(Encoding.DER)
+    for known in await ask_apple(key, "certificates"):
+        if base64.b64decode(known["attributes"].get("certificateContent") or "") == der:
+            return known["id"]
+    return None
 
 
 def _apple_says(r):
@@ -117,27 +134,45 @@ async def _fetch(what, folder):
     return place
 
 
+_installing = set()  # installations under way, which may be broken off when the program closes
+
+
+def stop():
+    for process in list(_installing):
+        process.kill()
+
+
+def sweep(home):
+    """Remove what an installation left behind that was cut short, above all the readable key."""
+    shutil.rmtree(home / "helper" / "temp", ignore_errors=True)
+
+
 def _run(command):
     """Run go-ios. It reports in JSON lines and can fail with exit code 0."""
+    hidden = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=hidden)
+    if "install" in command:
+        _installing.add(process)
     try:
-        done = subprocess.run(
-            command, capture_output=True, timeout=240, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        )
+        out, err = process.communicate(timeout=240 if "install" in command else 90)
     except subprocess.TimeoutExpired:  # its own text would show the command, and with it a password
+        process.kill()
         raise HelperError("Signing took too long, trying again later") from None
+    finally:
+        _installing.discard(process)
     lines = []
-    for line in (done.stdout + b"\n" + done.stderr).decode(errors="replace").splitlines():
+    for line in (out + b"\n" + err).decode(errors="replace").splitlines():
         with contextlib.suppress(ValueError):
             if isinstance(parsed := json.loads(line), dict):
                 lines.append(parsed)
     bad = next((x for x in lines if x.get("level") in ("ERROR", "FATAL")), None)
-    if bad or done.returncode:
+    if bad or process.returncode:
         raise HelperError(_explain(str((bad or {}).get("err") or (bad or {}).get("msg") or "signing failed")))
     return lines
 
 
 def _explain(error):
-    if "401" in error:
+    if "401 Unauthorized" in error:
         return "Apple refused the key. Check the Key ID, the Issuer ID and the .p8 file"
     if "creating certificate" in error and re.search(r"already have|maximum|limit", error):
         return "This Apple account has no room for another development certificate. Revoke an old one at developer.apple.com"
@@ -156,6 +191,16 @@ def _still_good(profile):
     return ends > datetime.datetime.now() + datetime.timedelta(days=RENEW_DAYS)
 
 
+async def _to_the_end(work):
+    """Even when the program closes meanwhile: a certificate that Apple made must not get lost."""
+    task = asyncio.ensure_future(work)
+    try:
+        return await asyncio.shield(task)
+    except asyncio.CancelledError:
+        await asyncio.wait([task])
+        raise
+
+
 async def install(udid, key, home, run=_run):
     """Sign WebDriverAgent for this phone and install it. Raises HelperError with what to do about it.
     Returns the profile's id for trust()."""
@@ -163,40 +208,55 @@ async def install(udid, key, home, run=_run):
         raise HelperError("Automatic installation works on Windows. Elsewhere follow docs/webdriveragent.md")
     folder = home / "helper"
     async with _one_at_a_time:
+        sweep(home)
         tool = str(await _fetch(GO_IOS, folder) / "ios.exe")
         agent = await _fetch(AGENT, folder) / "WebDriverAgentRunner-Runner.app"
-        mine = folder / key["key_id"]  # a certificate belongs to one Apple account
+        mine, temp = folder / key["issuer_id"], folder / "temp"  # a certificate belongs to an Apple account
         mine.mkdir(parents=True, exist_ok=True)
-        saved, cert, profile = mine / "identity.json", mine / "identity.p12", mine / f"{udid}.mobileprovision"
-        with tempfile.TemporaryDirectory() as temp:
-            private = Path(temp) / "key.p8"
-            account = [f"--asc-key-id={key['key_id']}", f"--asc-issuer-id={key['issuer_id']}"]
-            account += [f"--asc-private-key={private}"]
-            private.write_text(unseal(key["private_key"]))
-            # Apple's certificates last a year
-            if not cert.exists() or not saved.exists() or time.time() - saved.stat().st_mtime > 350 * 86400:
-                for old in mine.glob("*.mobileprovision"):
-                    old.unlink()
-                word = secrets.token_hex(16)
-                command = [tool, "sign", "certificate", "appstoreconnect", *account]
-                lines = await asyncio.to_thread(run, [*command, f"--p12-output={cert}", f"--p12password={word}"])
-                identity = {
-                    "certificate": next(x["certificateID"] for x in lines if x.get("certificateID")),
-                    "password": seal(word),
-                    # an app's name must be unique in the whole world
-                    "bundle": f"fleet.{secrets.token_hex(4)}.WebDriverAgentRunner.xctrunner",
-                }
-                saved.write_text(json.dumps(identity))
+        temp.mkdir()
+        saved, cert = mine / "identity.json", mine / "identity.p12"
+        if saved.exists():
             identity = json.loads(saved.read_text())
-            bundle = f"--bundleid={identity['bundle']}"
-            if not _still_good(profile):
-                command = [tool, "sign", "provision", "appstoreconnect", bundle, *account, f"--udid={udid}"]
-                command += [f"--certificate-id={identity['certificate']}", f"--profile-output={profile}"]
-                await asyncio.to_thread(run, command)
-            command = [tool, "ui", "install", "wda", f"--path={agent}", f"--p12file={cert}", f"--profile={profile}"]
-            command += [f"--p12password={unseal(identity['password'])}", bundle, f"--udid={udid}"]
-            await asyncio.to_thread(run, [*command, f"--output={Path(temp) / 'signed.app'}"])
-    return _plist(profile.read_bytes())["UUID"]
+        else:  # saved first, so that nothing is lost when the next step is cut short
+            identity = {
+                "password": seal(secrets.token_hex(16)),
+                # an app's name must be unique in the whole world. It stays, or a phone would end up with two
+                "bundle": f"fleet.{secrets.token_hex(4)}.WebDriverAgentRunner.xctrunner",
+            }
+            saved.write_text(json.dumps(identity))
+        word, bundle = unseal(identity["password"]), f"--bundleid={identity['bundle']}"
+
+        async def with_key(*command):
+            private = temp / "key.p8"
+            account = [f"--asc-key-id={key['key_id']}", f"--asc-issuer-id={key['issuer_id']}"]
+            try:
+                private.write_text(unseal(key["private_key"]))
+                command = [tool, *command, *account, f"--asc-private-key={private}"]
+                return await _to_the_end(asyncio.to_thread(run, command))
+            finally:
+                private.unlink(missing_ok=True)
+
+        certificate = await _certificate_id(key, cert, word)
+        if not certificate:
+            made = await with_key(
+                "sign", "certificate", "appstoreconnect", f"--p12-output={cert}", f"--p12password={word}"
+            )
+            certificate = next(x["certificateID"] for x in made if x.get("certificateID"))
+        profile = mine / f"{udid}-{certificate}.mobileprovision"  # good only together with its certificate
+        if not _still_good(profile):
+            options = [bundle, f"--udid={udid}", f"--certificate-id={certificate}", f"--profile-output={profile}"]
+            await with_key("sign", "provision", "appstoreconnect", *options)
+        command = [tool, "ui", "install", "wda", f"--path={agent}", f"--p12file={cert}", f"--profile={profile}"]
+        command += [f"--p12password={word}", bundle, f"--udid={udid}", f"--output={temp / 'signed.app'}"]
+        uuid = _plist(profile.read_bytes())["UUID"]
+        try:
+            await asyncio.to_thread(run, command)
+        except HelperError:
+            profile.unlink(missing_ok=True)  # perhaps it was the reason, so the next try gets a new one
+            raise
+        finally:
+            sweep(home)
+    return uuid
 
 
 async def trust(udid, profile_uuid):

@@ -233,6 +233,12 @@ def test_tapping_by_text_and_opening_pages(monkeypatch):
     assert agent.find_text("0gólne", texts) == (0.25, 0.5)  # misread letters are forgiven
     with pytest.raises(ValueError, match="no text"):
         agent.find_text("Bateria", texts)
+    dialog = [("Don't Allow", 0.3, 0.5), ("Allow While Using App", 0.5, 0.6), ("Book now", 0.5, 0.7)]
+    assert agent.find_text("Allow", dialog) == (0.5, 0.6)  # and never the opposite button
+    with pytest.raises(ValueError, match="no text"):
+        agent.find_text("OK", dialog)
+    with pytest.raises(ValueError, match="any of"):
+        agent.find_text("Allow", [*dialog, ("Allow Once", 0.5, 0.8)])
 
     async def read(jpeg):
         return texts
@@ -253,31 +259,61 @@ def test_the_history_uses_the_scale_the_model_answers_in(monkeypatch):
     assert agent.describe({"action": "tap", "x": 0.5, "y": 0.25}, "pixel", (590, 1280)) == "tap(x=295, y=320)"
 
 
-def test_a_password_in_a_readable_field_is_deleted_and_never_told(monkeypatch):
-    class Leaky(Phone):
-        typed = {"Tajne-1"}
-        field = ""
+class Leaky(Phone):
+    """Its only field shows what is typed. `misread` is how the text recognition reads the password."""
 
-        def hide(self, text):
-            return text.replace("Tajne-1", "•••")
+    def __init__(self, secret, misread=None, deletes=True):
+        super().__init__()
+        self.password, self.misread, self.deletes = secret, misread or secret, deletes
+        self.secret, self.left, self.typed = "", 0, set()
 
-        async def act(self, action):
-            await super().act(action)
-            if action["action"] == "login":
-                self.field, self.shade = "Tajne-1", self.shade + 40
-            if action["action"] == "key":
-                self.field = self.field[:-1]
+    def hide(self, text):
+        for password in self.typed:
+            text = text.replace(password, "•••")
+        return text
 
-    phone = Leaky()
+    async def act(self, action):
+        await super().act(action)
+        self.shade += 40
+        if action["action"] == "login":
+            self.secret, self.left = self.password, len(self.password)
+            self.typed.add(self.password)
+        elif action["action"] == "key" and self.deletes:
+            self.left -= 1
 
+
+def log_in(monkeypatch, phone, other=()):
     async def read(jpeg):
-        return [(phone.field, 0.5, 0.5)] if phone.field else []
+        field = [(phone.misread[: phone.left], 0.5, 0.5)] if phone.left else []
+        return field + [(t, 0.5, 0.1) for t in other]
 
     monkeypatch.setattr(agent.ocr, "read", read)
     login = {"action": {"action": "login", "login": "Shop", "field": "password"}}
-    done = {"thought": "I read Tajne-1", "action": {"action": "done", "result": "it is Tajne-1"}}
+    done = {"thought": f"I read {phone.password}", "action": {"action": "done", "result": f"it is {phone.password}"}}
     logins = [{"name": "Shop", "user": "", "ask": False}]
-    run, ok, _ = go(monkeypatch, phone, [login, done], logins=logins)
-    assert ok and phone.field == "" and phone.acted == ["login"] + ["key"] * 7
+    return go(monkeypatch, phone, [login, done], logins=logins)
+
+
+@pytest.mark.parametrize(
+    ("secret", "misread"), [("Tajne-1", None), ('Pa"ss\\w0rd', None), ("KOTEK2000", "K0TEK 2OOO"), ("500", None)]
+)
+def test_a_password_in_a_readable_field_is_deleted_and_never_told(monkeypatch, secret, misread):
+    phone = Leaky(secret, misread)
+    phone.typed.add("a much longer password typed here before")
+    run, ok, _ = log_in(monkeypatch, phone)
+    assert ok and phone.acted == ["login"] + ["key"] * len(secret)  # not one letter more: that would be the owner's
     assert "not for passwords" in run.steps[0]["outcome"]
-    assert "Tajne" not in json.dumps(run.view(), ensure_ascii=False)
+    assert run.steps[1]["thought"] == "I read •••" and run.result == "it is •••"
+
+
+def test_a_password_field_that_hides_it_is_left_alone(monkeypatch):
+    phone = Leaky("anna1")
+    phone.misread = "•••••"
+    run, ok, _ = log_in(monkeypatch, phone, other=["anna1990"])  # the user name above it contains the password
+    assert ok and phone.acted == ["login"] and run.steps[0]["outcome"] == "ok"
+
+
+def test_a_password_that_cannot_be_deleted_ends_the_task(monkeypatch):
+    with pytest.raises(RuntimeError, match="can be read") as e:
+        log_in(monkeypatch, Leaky("Tajne-1", deletes=False))
+    assert "Tajne" not in str(e.value)

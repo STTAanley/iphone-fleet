@@ -11,7 +11,6 @@ which is why pyproject.toml pins the exact version.
 import asyncio
 import base64
 import contextlib
-import difflib
 import io
 import json
 import logging
@@ -246,8 +245,7 @@ class Phone:
             return wanted
         known = {_plain(name): bundle for name, bundle in apps.items()}
         name = _plain(wanted)
-        close = difflib.get_close_matches(name, known, 1, 0.8)
-        found = known.get(name) or APPLE_APPS.get(name) or (close and known[close[0]])
+        found = known.get(name) or APPLE_APPS.get(name)  # nothing merely similar: "Gmail" is not Mail
         if not found:
             raise ValueError(f"app {wanted!r} is not installed. Installed: {', '.join(sorted(apps))}"[:600])
         return found
@@ -378,7 +376,9 @@ async def _find_agent(provider):
     from pymobiledevice3.services.installation_proxy import InstallationProxyService
 
     async with InstallationProxyService(provider) as proxy:
-        return next((b for b in await proxy.get_apps() if "WebDriverAgentRunner" in b), None)
+        found = [b for b in await proxy.get_apps() if "WebDriverAgentRunner" in b]
+    # The one that helper.py keeps signed goes before one installed by hand, whose signature may be over
+    return min(found, key=lambda b: not b.startswith("fleet."), default=None)
 
 
 class Agent:
@@ -523,8 +523,17 @@ class DirectPhone(Phone):
         finally:
             self.streams = False
 
-    def frames(self):
-        return self.agent.frames()
+    async def frames(self):
+        """The video, for as long as it flows. After that the screenshots take over again."""
+        video = self.agent.frames()
+        try:
+            while True:
+                yield await asyncio.wait_for(anext(video), 5)
+        except Exception as e:  # also the end of the video
+            log.warning("the video stopped, back to screenshots: %r", e)
+            self.streams = False
+        finally:
+            await video.aclose()
 
     async def _stay_connected(self):
         """Keep a phone in use lit, and raise as soon as it is gone or a service of it died."""

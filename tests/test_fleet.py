@@ -139,6 +139,21 @@ def test_ios_16_without_the_helper_app_can_be_watched_but_not_touched():
             asyncio.run(phone.act(action))
 
 
+def test_screenshots_take_over_when_the_video_stops():
+    class Agent:
+        async def frames(self):
+            yield b"1"
+            yield b"2"
+
+    async def watch():
+        phone = DirectPhone("x", 0)
+        phone.agent, phone.streams = Agent(), True
+        seen = [frame async for frame in phone.frames()]
+        return seen, phone.streams
+
+    assert asyncio.run(watch()) == ([b"1", b"2"], False)
+
+
 def test_developer_mode_is_turned_on_only_when_allowed(monkeypatch, tmp_path):
     from iphone_fleet import hub as module
 

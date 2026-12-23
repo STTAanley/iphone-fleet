@@ -5,6 +5,7 @@ import difflib
 import io
 import json
 import math
+import re
 import time
 import uuid
 
@@ -136,20 +137,19 @@ def parse_reply(answer, coords, size):
 
 
 def find_text(wanted, texts):
-    """The middle of the text on the screen that is most like the wanted one."""
+    """The middle of the text on the screen that is meant. Raises rather than guess between two buttons."""
     wanted = str(wanted).strip().lower()
     known = {t.lower(): (x, y) for t, x, y in reversed(texts)}  # of several equal ones the first
-    inside = [t for t in known if wanted and wanted in t]
-    close = (
-        [wanted]
-        if wanted in known
-        else [min(inside, key=len)]
-        if inside
-        else difflib.get_close_matches(wanted, known, 1, 0.75)
-    )
-    if not close:
-        raise ValueError(f"there is no text {wanted!r} on the screen, scroll or tap by x and y")
-    return known[close[0]]
+    word = re.compile(rf"(?<!\w){re.escape(wanted)}(?!\w)")
+    starts = [t for t in known if wanted and word.match(t)]
+    inside = [t for t in known if wanted and word.search(t)]
+    alike = difflib.get_close_matches(wanted, known, 2, 0.8) if len(wanted) > 4 else []  # misread letters
+    for found in ([wanted] if wanted in known else [], starts, inside, alike):
+        if len(found) > 1:
+            raise ValueError(f"{wanted!r} could be any of {found[:5]}: give the whole text, or tap by x and y")
+        if found:
+            return known[found[0]]
+    raise ValueError(f"there is no text {wanted!r} on the screen, scroll or tap by x and y")
 
 
 def same_screen(a, b):
@@ -255,7 +255,8 @@ async def execute(run, phone, limit):
         system = SYSTEM % COORDS[coords].format(w=w, h=h)
         done = "\n".join(log[-HISTORY:]) or "nothing yet"
         across, down = (w, h) if coords == "pixel" else (1000, 1000)
-        on_screen = [(hide(t), x, y) for t, x, y in await ocr.read(shot[0])]
+        seen = await ocr.read(shot[0])
+        on_screen = [(hide(t), x, y) for t, x, y in seen]
         texts = "; ".join(f"{t} ({x * across:.0f}, {y * down:.0f})" for t, x, y in on_screen[:80])
         left = run.max_steps - len(run.steps)
         extra = f"The owner's rules for every task:\n{run.rules}\n\n" if run.rules.strip() else ""
@@ -270,7 +271,6 @@ async def execute(run, phone, limit):
         async with limit:
             # A model that goes round in circles would give the same answer to the same question for ever
             answer, used_in, used_out = await llm.ask(run.provider | {"stuck": stuck}, system, text, shot[0])
-        answer = hide(answer)
         run.tokens_in += used_in
         run.tokens_out += used_out
         if await run.gate():  # paused while the model was thinking, so its answer may be out of date
@@ -279,6 +279,8 @@ async def execute(run, phone, limit):
 
         try:
             thought, todo = parse_steps(answer, coords, shot[1])
+            thought = hide(thought)
+            todo = [({k: hide(v) if isinstance(v, str) else v for k, v in a.items()}, risky) for a, risky in todo]
         except ValueError as e:
             mistakes += 1
             n = len(run.steps) + 1
@@ -294,7 +296,9 @@ async def execute(run, phone, limit):
             )
             log.append(f"{n}. your reply was invalid: {e}")
             if mistakes >= 3:
-                raise llm.LLMError(f"the model keeps giving unusable replies, last one: {answer[:200]!r}") from None
+                raise llm.LLMError(
+                    f"the model keeps giving unusable replies, last one: {hide(answer)[:200]!r}"
+                ) from None
             continue
         mistakes = 0
 
@@ -337,8 +341,9 @@ async def execute(run, phone, limit):
                 else:
                     before = shot[0]
                     step["outcome"], shot = await perform(phone, action, shot, on_screen)
-                    if name == "login" and action.get("field") == "password":
-                        readable = await uncover(phone, hide, shot)
+                    step["outcome"] = hide(step["outcome"])
+                    if name == "login" and action.get("field") == "password" and step["outcome"].startswith("ok"):
+                        readable = await uncover(phone, {t for t, _, _ in seen}, shot)
                         step["outcome"], shot = readable or (step["outcome"], shot)
                     if shot[0] != before:
                         duds.clear()
@@ -360,15 +365,31 @@ def guarded(run, action):
     return action["action"] == "login" and any(x["ask"] for x in run.logins if x["name"].lower() == wanted)
 
 
-async def uncover(phone, hide, shot):
-    """If a password can be read on the screen, its field was no password field: delete it before the AI looks."""
-    if not any(hide(t) != t for t, _, _ in await ocr.read(shot[0])):
+ALIKE = str.maketrans("oqil|!szbg", "0011115289")  # what text recognition takes for one another
+
+
+def shows(secret, texts):
+    """Can the password be read in one of these texts, even if a few letters were misread?"""
+    secret, *texts = ("".join(t.lower().split()).translate(ALIKE) for t in (secret, *texts))
+    enough = min(max(3, math.ceil(0.6 * len(secret))), len(secret))
+    return any(difflib.SequenceMatcher(None, t, secret, False).find_longest_match().size >= enough for t in texts)
+
+
+async def uncover(phone, before, shot):
+    """If a password just typed can be read, its field was no password field: delete it before the AI looks."""
+    secret = getattr(phone, "secret", "")
+
+    async def readable(jpeg):
+        return bool(secret) and shows(secret, [t for t, _, _ in await ocr.read(jpeg) if t not in before])
+
+    if not await readable(shot[0]):
         return None
-    for _ in range(max(map(len, phone.typed))):
+    for _ in secret:
         await phone.act({"action": "key", "key": "backspace"})
-    return "failed: this field shows what is typed, so it is not for passwords. The password was deleted", await look(
-        phone
-    )
+    shot = await look(phone)
+    if await readable(shot[0]):
+        raise RuntimeError("Stopped: a saved password can be read on the screen, and it could not be deleted")
+    return "failed: this field shows what is typed, so it is not for passwords. The password was deleted", shot
 
 
 async def screen_moved(run, phone, shot):

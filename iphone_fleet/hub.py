@@ -57,6 +57,7 @@ class Device:
         self.process = None
         self.frame, self.frame_no = b"", 0
         self.typed = set()  # saved passwords typed here, to keep them out of what the AI and the history get
+        self.secret, self.helping = "", False  # the last of them; WebDriverAgent is being installed, or waits for it
         self.wanted, self.following = (0, 0), None  # (size, lanes) the panels want, and the task that fetches it
 
     def start(self):
@@ -167,7 +168,8 @@ class Device:
             if not action["text"]:
                 raise ValueError(f"the login {wanted!r} has no {field}")
             if field == "password":
-                self.typed.add(action["text"])
+                self.secret = action["text"]
+                self.typed.add(self.secret)
         await self.call("POST", "/act", json=action)
 
     def hide(self, text):
@@ -203,6 +205,8 @@ class Hub:
         self.providers, self.logins = saved.get("providers", {}), saved.get("logins", {})
         self.settings = SETTINGS | saved.get("settings", {})
         self.local = local.LocalModel()
+        self.installing = asyncio.Lock()
+        helper.sweep(HOME)
         self.apple_key = saved.get("apple_key")  # signs WebDriverAgent, see helper.py
 
     def save(self):
@@ -263,8 +267,9 @@ class Hub:
                         untouchable = (
                             device.state["status"] == "ready" and "need WebDriverAgent" in device.state["detail"]
                         )
-                        if untouchable and not device.switching and time.monotonic() > device.help_after:
-                            device.switching = INSTALLING
+                        idle = not device.switching and not device.helping
+                        if untouchable and idle and time.monotonic() > device.help_after:
+                            device.helping = True
                             task = asyncio.create_task(self.install_helper(device))
                             task.add_done_callback(lambda t: t.cancelled() or t.exception())
             except Exception:
@@ -283,18 +288,21 @@ class Hub:
             device.switching = ""
 
     async def install_helper(self, device):
-        """Install WebDriverAgent, then connect to the phone anew, which starts it."""
-        device.switching, device.help_after = INSTALLING, time.monotonic() + HELP_AGAIN
+        """Install WebDriverAgent, then connect to the phone anew, which starts it. One phone after another, and
+        never during a task."""
+        device.helping, device.help_after = True, time.monotonic() + HELP_AGAIN
         try:
-            await helper.trust(device.udid, await helper.install(device.udid, self.apple_key, HOME))
-            device.help_error = ""
-            await asyncio.to_thread(device.stop)  # refresh() starts it again
+            async with self.installing, device.busy:
+                device.switching = INSTALLING
+                await helper.trust(device.udid, await helper.install(device.udid, self.apple_key, HOME))
+                device.help_error = ""
+                await asyncio.to_thread(device.stop)  # refresh() starts it again
         except Exception as e:
             device.help_error = str(e) if isinstance(e, helper.HelperError) else f"{type(e).__name__}: {e}"[:300]
             log.warning("installing WebDriverAgent on %s: %r", device.udid, e)
             raise
         finally:
-            device.switching = ""
+            device.switching, device.helping = "", False
 
     def look(self):
         """Fetch each phone's picture as large and as fast as any open panel wants it."""
@@ -345,7 +353,8 @@ class Hub:
         except Exception as e:
             if not isinstance(e, (HTTPException, llm.LLMError, RuntimeError)):
                 log.exception("run %s", run.id)
-            run.status, run.result = "failed", str(getattr(e, "detail", None) or e) or type(e).__name__
+            why = str(getattr(e, "detail", None) or e) or type(e).__name__
+            run.status, run.result = "failed", device.hide(why)
         finally:
             run.finished = time.time()
             with contextlib.suppress(OSError):
@@ -507,8 +516,8 @@ def build_app(hub, port):
         device = hub.device(udid)
         if not hub.apple_key:
             raise HTTPException(400, "Add your Apple key in Settings > Phones first")
-        if not device.switching:
-            device.switching = INSTALLING
+        if not device.switching and not device.helping:
+            device.helping = True
             device.job = asyncio.create_task(hub.install_helper(device))
             device.job.add_done_callback(lambda t: t.cancelled() or t.exception())
         return {"ok": True}
@@ -517,7 +526,7 @@ def build_app(hub, port):
     async def save_apple_key(request: Request):
         """key_id, issuer_id and private_key, the text of the .p8 file. Saved only when Apple accepts it."""
         key = helper.check_key(await request.json(), hub.apple_key)
-        registered = await helper.ask_apple(key)
+        registered = len(await helper.ask_apple(key))
         hub.apple_key = key
         for device in hub.devices.values():
             device.help_after, device.help_error = 0.0, ""
@@ -713,6 +722,8 @@ async def serve(port, demo, browser):
         await server.serve()
     finally:
         watching.cancel()
+        helper.stop()
+        hub.local.stop()
         for run in hub.runs.values():
             run.job.cancel()
         await asyncio.to_thread(hub.shutdown)

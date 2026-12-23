@@ -1028,6 +1028,7 @@ const TRAYS = {
   text() {
     const text = h("textarea", { rows: 3, placeholder: T.typeHere, ariaLabel: T.typeHere, autofocus: true });
     const go = async () => {
+      if (!targets().length) return toast(T.noneReady);
       const each = Object.entries(perPhone(targets(), text.value)), same = new Set(each.map(x => x[1])).size < 2;
       const sent = same ? [await together({ action: "type", text: each[0][1] })] : await Promise.all(each.map(([u, t]) => together({ action: "type", text: t }, [u])));
       if (sent.every(Boolean)) { text.value = ""; toast(T.typed); }
